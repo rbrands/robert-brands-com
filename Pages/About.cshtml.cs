@@ -17,7 +17,7 @@ namespace robert_brands_com.Pages
         {
 
         }
-        public async void OnGet()
+        public async Task OnGetAsync()
         {
             await this.LogGetActivity();
         }

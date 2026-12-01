@@ -1,4 +1,4 @@
-﻿@page "{permalink?}/{language?}"
+﻿@page "{permalink?}"
 @using System.Security.Claims
 @using robert_brands_com.Models
 @model robert_brands_com.Pages.Blog.ArtikelModel
@@ -6,17 +6,6 @@
 @inject IAuthorizationService AuthorizationService
 @section CSS {
     <link rel="stylesheet" href="~/css/blog.css" />
-    <style>
-    .message-box {
-        border: 1px solid #ccc; /* Rahmenfarbe */
-        background-color: #f9f9f9; /* Hintergrundfarbe */
-        padding: 15px; /* Innenabstand */
-        margin-top: 10px; /* Abstand nach oben */
-        border-radius: 5px; /* Abgerundete Ecken */
-        font-size: 14px; /* Schriftgröße */
-        color: #333; /* Schriftfarbe */
-    }
-</style>  
 }
 <div class="container">
     @if (!String.IsNullOrEmpty(Model.ReferencedArticle.FlickrLink))
@@ -48,31 +37,6 @@
                         </p>
                     }
                     @Html.Raw(Model.ReferencedArticle.Summary)
-                    @if (Model.ReferencedArticle.TranslationIsEnabled)
-                    {
-                        @if (Model.Language != "de")
-                        {
-                            <a asp-route-language="" class="btn btn-sm btn-outline-secondary" rel="nofollow">Deutsch</a>
-                        }
-                        @if (Model.Language != "en")
-                        {
-                            <a asp-route-language="en" class="btn btn-sm btn-outline-secondary" rel="nofollow">English</a>
-                        }
-                        @if (Model.Language != "fr")
-                        {
-                            <a asp-route-language="fr" class="btn btn-sm btn-outline-secondary" rel="nofollow">Français</a>
-                        }
-                        @if (Model.Language != "es")
-                        {
-                            <a asp-route-language="es" class="btn btn-sm btn-outline-secondary" rel="nofollow">Espagnol</a>
-                        }
-                        @if (!String.IsNullOrEmpty(Model.Message))
-                        {
-                            <p class="message-box">
-                                @Model.Message
-                            </p>
-                        }
-                    }
                 </div>
             </div>
             <div class="col">

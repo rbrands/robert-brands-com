@@ -5,8 +5,8 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
 using Microsoft.Azure.Cosmos;
-using Microsoft.Azure.Cosmos.Fluent;
 using Microsoft.Azure.Cosmos.Linq;
+using Microsoft.Extensions.Options;
 
 namespace robert_brands_com.Repositories
 {
@@ -19,33 +19,18 @@ namespace robert_brands_com.Repositories
         public bool CreateIfNotExists { get; set; }
     }
     /// <summary>
-    /// Access to Cosmos DB is provided by this class that should created in Startup. All objects stored in the database are inherited from DocumentDBEntity
-    /// Create for every type to be accessed a repository in Startup.
+    /// Accesses the existing container using the application-wide CosmosClient.
     /// </summary>
     /// <typeparam name="T">Type that is handled by this repository</typeparam>
     public class CosmosDBRepository<T> : ICosmosDBRepository<T> where T : DocumentDBEntity, new()
     {
-        private DbConfig _config;
-        private CosmosClient _cosmosClient;
+        private readonly DbConfig _config;
+        private readonly CosmosClient _cosmosClient;
 
-        public CosmosDBRepository(DbConfig dbConfig)
+        public CosmosDBRepository(CosmosClient cosmosClient, IOptions<DbConfig> options)
         {
-            _config = dbConfig;
-            _cosmosClient = this.CreateCosmosClient();
-        }
-
-        private CosmosClient CreateCosmosClient()
-        {
-            CosmosClient client = new CosmosClient(_config.EndPointUrl, _config.AuthorizationKey);
-            if (_config.CreateIfNotExists)
-            {
-                // Check if database exists and create one if not
-                Database database = client.CreateDatabaseIfNotExistsAsync(_config.DatabaseName).Result;
-
-                // Create new container if not already exists
-                database.CreateContainerIfNotExistsAsync(_config.CollectionName, "/partionKey");
-            }
-            return client;
+            _config = options.Value;
+            _cosmosClient = cosmosClient;
         }
         public async Task<T> CreateDocument(T document)
         {

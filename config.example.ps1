@@ -1,0 +1,31 @@
+# Copy to config.ps1, fill in values, and never commit that file.
+$config = @{
+    SubscriptionId           = '__TARGET_SUBSCRIPTION_ID__'
+    CentralResourceGroupName = '__CENTRAL_RESOURCE_GROUP__'
+    AppResourceGroupName     = '__NEW_APP_RESOURCE_GROUP__'
+    Location                 = '__AZURE_REGION__'
+    AppName                  = '__NEW_LINUX_APP_NAME__'
+    PlanName                 = '__EXISTING_LINUX_PLAN_NAME__'
+    KeyVaultName             = '__EXISTING_VAULT_NAME__'
+    AppInsightsName          = '__EXISTING_APP_INSIGHTS_NAME__'
+    CosmosSubscriptionId     = '__COSMOS_SUBSCRIPTION_ID__'
+    CosmosResourceGroupName  = '__COSMOS_RESOURCE_GROUP__'
+    CosmosAccountName        = '__COSMOS_ACCOUNT_NAME__'
+    CosmosDatabaseName       = '__EXISTING_DATABASE_NAME__'
+    CosmosContainerName      = '__EXISTING_CONTAINER_NAME__'
+    CosmosEndpoint           = '__COSMOS_HTTPS_ENDPOINT__'
+    TenantId                 = '__TENANT_ID__'
+    AzureAdClientId          = '__EXISTING_USER_LOGIN_CLIENT_ID__'
+    AzureAdDomain            = '__USER_LOGIN_DOMAIN__'
+    AzureAdInstance          = 'https://login.microsoftonline.com/'
+    AzureAdCallbackPath      = '/signin-oidc'
+    # Optional: retain the existing confidential-client credential when required.
+    AzureAdClientSecret      = ''
+    RecaptchaSiteKey         = '__RECAPTCHA_SITE_KEY__'
+    RecaptchaSecretKey       = '__RECAPTCHA_SECRET_KEY__'
+    TinyMceApiKey            = '__TINYMCE_API_KEY__'
+    # Optional local-only connection string. Linux uses the existing Insights resource.
+    LocalInsightsConnectionString = ''
+    GitHubRepository         = '__OWNER__/__REPOSITORY__'
+    AzureDeploymentClientId  = '__OIDC_DEPLOYMENT_CLIENT_ID__'
+}

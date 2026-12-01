@@ -20,22 +20,20 @@ namespace robert_brands_com.Pages.Rad
         private ICosmosDBRepository<TrackItem> repository;
         private ICosmosDBRepository<ListCategory> categoryRepository;
         private ICosmosDBRepository<Article> articleRepository;
-        private IFunctionSiteTools _functionSiteTools;
         public IEnumerable<TrackItem> Tracks { get; private set; }
         public TrackItem ReferencedTrack { get; private set; }
         public IEnumerable<ListCategory> Categories { get; private set; }
         public Dictionary<string, string> CategoriesDisplay { get; private set; }
         public Article OverviewArticle { get; private set; }
         public string ArticleKey { get; private set; }
-        public ReisenModel(ICosmosDBRepository<TrackItem> trackRepository, ICosmosDBRepository<ListCategory> categoryRepository, ICosmosDBRepository<Article> articleRepository, IActivityLog activityLog, IFunctionSiteTools functionSiteTools) : base(activityLog, "RadReise")
+        public ReisenModel(ICosmosDBRepository<TrackItem> trackRepository, ICosmosDBRepository<ListCategory> categoryRepository, ICosmosDBRepository<Article> articleRepository, IActivityLog activityLog) : base(activityLog, "RadReise")
         {
             this.repository = trackRepository;
             this.categoryRepository = categoryRepository;
             this.articleRepository = articleRepository;
-            _functionSiteTools = functionSiteTools;
         }
 
-        public async Task<IActionResult> OnGetAsync(string category = null, string permalink = null, string language = null)
+        public async Task<IActionResult> OnGetAsync(string category = null, string permalink = null)
         {
              // Set defaults for meta tags
             ViewData["Title"] = "Radreisen";
@@ -93,13 +91,6 @@ namespace robert_brands_com.Pages.Rad
                 if (ReferencedTrack == null)
                 {
                     return new NotFoundResult();
-                }
-                ReferencedTrack.Language = "de";
-                if (!String.IsNullOrEmpty(language))
-                {
-                    // Don't support translation for now
-                    // ReferencedTrack.Description = await _functionSiteTools.Translate(language, ReferencedTrack.Description);
-                    ReferencedTrack.Language = language;
                 }
                 this.ViewData["Title"] = ReferencedTrack.Title;
                 this.ViewData["Description"] = "Die Beschreibung zur Tour.";

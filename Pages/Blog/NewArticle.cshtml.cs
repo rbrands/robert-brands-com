@@ -79,10 +79,16 @@ namespace robert_brands_com.Pages.Blog
                 {
                     return new UnauthorizedResult();
                 }
+                Article existingArticle = !String.IsNullOrEmpty(NewArticle.Id)
+                    ? await repository.GetDocument(NewArticle.Id)
+                    : !String.IsNullOrEmpty(NewArticle.LogicalKey)
+                        ? await repository.GetDocumentByKey(NewArticle.LogicalKey)
+                        : null;
+                NewArticle.TranslationIsEnabled = existingArticle?.TranslationIsEnabled ?? false;
                 await this.repository.UpsertDocument(NewArticle);
                 if (!String.IsNullOrEmpty(this.NewArticle.Tags))
                 {
-                    UpdateTags(NewArticle.Tags, NewArticle.ListName);
+                    await UpdateTagsAsync(NewArticle.Tags, NewArticle.ListName);
                 }
                 await this.LogActivity($"Article in {NewArticle.ListName} posted.");
 
@@ -94,7 +100,7 @@ namespace robert_brands_com.Pages.Blog
                 return Page();
             }
         }
-        public async void UpdateTags(string tags, string listName)
+        private async Task UpdateTagsAsync(string tags, string listName)
         {
             string[] tagList = tags.Split(',');
             foreach (string tag in tagList)

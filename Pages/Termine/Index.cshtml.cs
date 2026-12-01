@@ -18,7 +18,6 @@ namespace robert_brands_com.Pages.Termine
         private ICosmosDBRepository<CalendarItem> _calendarRepository;
         private ICosmosDBRepository<ListCategory> _categoryRepository;
         private ICosmosDBRepository<Article> _articleRepository;
-        private IFunctionSiteTools _functionSiteTools;
         public IEnumerable<CalendarItem> CalendarItems { get; private set; }
         public CalendarItem ReferencedCalenderItem { get; private set; }
         public ContentItem HeaderItem { get; private set; }
@@ -27,15 +26,14 @@ namespace robert_brands_com.Pages.Termine
         public Article OverviewArticle { get; private set; }
         public string ArticleKey { get; private set; } = "termine";
         public string Message { get; set; }
-        public IndexModel(ICosmosDBRepository<CalendarItem> calendarRepository, ICosmosDBRepository<ListCategory> categoryRepository, ICosmosDBRepository<Article> articleRepository, IActivityLog activityLog, IFunctionSiteTools functionSiteTools) : base(activityLog, "Termine")
+        public IndexModel(ICosmosDBRepository<CalendarItem> calendarRepository, ICosmosDBRepository<ListCategory> categoryRepository, ICosmosDBRepository<Article> articleRepository, IActivityLog activityLog) : base(activityLog, "Termine")
         {
             _calendarRepository = calendarRepository;
             _categoryRepository = categoryRepository;
             _articleRepository = articleRepository;
-            _functionSiteTools = functionSiteTools;
 
         }
-        public async Task<IActionResult> OnGetAsync(string permalink = null, string language = null, string message = null)
+        public async Task<IActionResult> OnGetAsync(string permalink = null, string message = null)
         {
             Categories = await _categoryRepository.GetDocuments(d => d.ListName == CategoryListName);
             CategoriesDisplay = Categories.ToDictionary(t => t.Category, t => t.CategoryDisplay ?? t.Category);
@@ -72,21 +70,6 @@ namespace robert_brands_com.Pages.Termine
                     CalendarItems = documents.OrderBy(d => d.StartDate);
                     return Page();
                 }
-                ReferencedCalenderItem.Language = "de";
-                if (!ReferencedCalenderItem.EnableTranslations)
-                {
-                    language = String.Empty;
-                }
-                if (!String.IsNullOrEmpty(language))
-                {
-                    ReferencedCalenderItem.Language = language;
-                    if (language != "de")
-                    {
-                        ReferencedCalenderItem.Title = await _functionSiteTools.Translate(language, ReferencedCalenderItem.Title);
-                        ReferencedCalenderItem.Summary = await _functionSiteTools.Translate(language, ReferencedCalenderItem.Summary);
-                        ReferencedCalenderItem.Description = await _functionSiteTools.Translate(language, ReferencedCalenderItem.Description);
-                    }
-                }
                 if (!ReferencedCalenderItem.PublicListing)
                 {
                     ViewData["NoRobots"] = true;
@@ -96,14 +79,6 @@ namespace robert_brands_com.Pages.Termine
                     List<ContentItem> infos = new List<ContentItem>(ReferencedCalenderItem.Infos);
                     this.HeaderItem = infos.Find(c => c.SortOrder == 0);
                     infos.ForEach(c => c.ReferenceId = ReferencedCalenderItem.Id);
-                    if (ReferencedCalenderItem.Language != "de")
-                    {
-                        foreach (ContentItem c in infos)
-                        {
-                            c.Title = await _functionSiteTools.Translate(ReferencedCalenderItem.Language, c.Title);
-                            c.Description = await _functionSiteTools.Translate(ReferencedCalenderItem.Language, c.Description);
-                        }
-                    }
                 }
 
             }

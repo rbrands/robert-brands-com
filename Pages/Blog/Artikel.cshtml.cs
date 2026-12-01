@@ -16,17 +16,13 @@ namespace robert_brands_com.Pages.Blog
     {
         const string Blog = "Blog";
         private ICosmosDBRepository<Article> repository;
-        private IFunctionSiteTools _functionSiteTools;
         public Article ReferencedArticle { get; set; }
-        public string Language { get; set; }
-        public string Message { get; set; }
 
-        public ArtikelModel(ICosmosDBRepository<Article> articleRepository, IActivityLog activityLog, IFunctionSiteTools functionSiteTools) : base(activityLog, "Blog")
+        public ArtikelModel(ICosmosDBRepository<Article> articleRepository, IActivityLog activityLog) : base(activityLog, "Blog")
         {
             repository = articleRepository;
-            _functionSiteTools = functionSiteTools;
         }
-        public async Task<IActionResult> OnGetAsync(string permalink = null, string language = null)
+        public async Task<IActionResult> OnGetAsync(string permalink = null)
         {
             if (String.IsNullOrEmpty(permalink))
             {
@@ -37,24 +33,6 @@ namespace robert_brands_com.Pages.Blog
             {
                 return new NotFoundResult();
             }
-            Language = "de";
-            if (!String.IsNullOrEmpty(language) && ReferencedArticle.TranslationIsEnabled)
-            {
-                Language = language;
-                try
-                {
-                    ReferencedArticle.Title = await _functionSiteTools.Translate(language, ReferencedArticle.Title);
-                    ReferencedArticle.Summary = await _functionSiteTools.Translate(language, ReferencedArticle.Summary);
-                    if (!String.IsNullOrEmpty(ReferencedArticle.ArticleContent))
-                    {
-                        ReferencedArticle.ArticleContent = await _functionSiteTools.Translate(language, ReferencedArticle.ArticleContent);
-                    }
-                }
-                catch
-                {
-                    Message = "Die Übersetzungsfunktion kann zur Zeit nicht genutzt werden.";
-                }
-            }
             this.ViewData["Keywords"] = this.ReferencedArticle.Tags;
             this.ViewData["Description"] = String.IsNullOrEmpty(ReferencedArticle.PlainSummary) ? ReferencedArticle.Title : ReferencedArticle.PlainSummary;
             this.ViewData["Title"] = ReferencedArticle.Title;
@@ -62,10 +40,10 @@ namespace robert_brands_com.Pages.Blog
             {
                 this.ViewData["Image"] = ReferencedArticle.ImageLink;
             }
-            await this.LogActivity($"{permalink} {language}");
+            await this.LogActivity(permalink);
             return Page();
         }
-        public async Task<IActionResult> OnGetShowArticleAsync(string documentid, string language = null)
+        public async Task<IActionResult> OnGetShowArticleAsync(string documentid)
         {
             if (String.IsNullOrEmpty(documentid))
             {
@@ -76,20 +54,9 @@ namespace robert_brands_com.Pages.Blog
             {
                 return new NotFoundResult();
             }
-            Language = "de";
             this.ViewData["Keywords"] = this.ReferencedArticle.Tags;
             this.ViewData["Description"] = String.IsNullOrEmpty(ReferencedArticle.PlainSummary) ? ReferencedArticle.Title : ReferencedArticle.PlainSummary;
             this.ViewData["Title"] = ReferencedArticle.Title;
-            if (!String.IsNullOrEmpty(language))
-            {
-                Language = language;
-                ReferencedArticle.Title = await _functionSiteTools.Translate(language, ReferencedArticle.Title);
-                ReferencedArticle.Summary = await _functionSiteTools.Translate(language, ReferencedArticle.Summary);
-                if (!String.IsNullOrEmpty(ReferencedArticle.ArticleContent))
-                {
-                    ReferencedArticle.ArticleContent = await _functionSiteTools.Translate(language, ReferencedArticle.ArticleContent);
-                }
-            }
             await this.LogActivity(ReferencedArticle.UrlTitle ?? ReferencedArticle.Title);
             return Page();
         }

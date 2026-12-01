@@ -10,11 +10,11 @@ namespace robert_brands_com.Repositories
 {
     public class ActivityLogDBRepository : IActivityLog
     {
-        private CosmosDBRepository<ActivityLogItem> _documentRepository;
+        private readonly ICosmosDBRepository<ActivityLogItem> _documentRepository;
         private int ttl;
-        public ActivityLogDBRepository(IConfiguration configuration, DbConfig dbConfig)
+        public ActivityLogDBRepository(IConfiguration configuration, ICosmosDBRepository<ActivityLogItem> documentRepository)
         {
-            _documentRepository = new CosmosDBRepository<ActivityLogItem>(dbConfig);
+            _documentRepository = documentRepository;
             ttl = configuration.GetValue<int>("ActivityLogTTL");
         }
         public async Task LogActivity(string application, string category, string user, string messageTag, string message, string clientInfo)

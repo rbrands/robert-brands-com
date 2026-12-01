@@ -1,5 +1,6 @@
 ﻿@using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.ApplicationInsights.AspNetCore
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -62,7 +63,10 @@
     <link href="~/lib/open-iconic/font/css/open-iconic-foundation.css" rel="stylesheet">
     @RenderSection("CSS", required: false)
     @RenderSection("HeaderScripts", required: false)
-    @Html.Raw(JavaScriptSnippet.FullScript)
+    @if (Context.RequestServices.GetService(typeof(JavaScriptSnippet)) is JavaScriptSnippet snippet)
+    {
+        @Html.Raw(snippet.FullScript)
+    }
 </head>
 <body>
     <header>

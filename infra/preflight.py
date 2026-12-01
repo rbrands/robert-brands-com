@@ -1,0 +1,85 @@
+"""Read-only checks before any Linux infrastructure deployment."""
+import json
+import os
+import subprocess
+import sys
+
+
+def az(*args):
+    result = subprocess.run(
+        ["az", *args, "--output", "json", "--only-show-errors"],
+        text=True, capture_output=True, check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(f"Azure read failed: {' '.join(args[:3])}")
+    return json.loads(result.stdout)
+
+
+def check_container_partition_key(container):
+    resource = container.get("resource", container.get("properties", {}).get("resource", container))
+    partition = resource.get("partitionKey") or {}
+    if partition.get("paths") != ["/partitionKey"] or partition.get("kind", "Hash") != "Hash":
+        raise RuntimeError(
+            "Existing Cosmos container has incompatible partition metadata; "
+            "expected one Hash partition path /partitionKey. No changes were made."
+        )
+
+
+def preflight():
+    config = json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"])
+    subscription = os.environ["AZURE_SUBSCRIPTION_ID"]
+    central = config["centralResourceGroupName"]
+    app_rg = config["appResourceGroupName"]
+    app_name = config["appName"]
+    region = config["location"].replace(" ", "").lower()
+    common = ["--subscription", subscription]
+    az("group", "show", "--name", app_rg, *common)
+    plan = az("appservice", "plan", "show", "--name", config["planName"],
+              "--resource-group", central, *common)
+    if not plan.get("reserved") or plan["location"].replace(" ", "").lower() != region:
+        raise RuntimeError("The existing plan must be Linux and in the configured region.")
+    if plan.get("sku", {}).get("tier", "").lower() not in {
+        "standard", "premium", "premiumv2", "premiumv3", "premiumv4", "isolated", "isolatedv2"
+    }:
+        raise RuntimeError("The existing plan must support at least two deployment slots (Standard or higher).")
+    if int(plan.get("sku", {}).get("capacity") or 0) < 1:
+        raise RuntimeError("The existing plan has no worker capacity.")
+    vault = az("keyvault", "show", "--name", config["keyVaultName"], *common)
+    if not vault.get("properties", {}).get("enableRbacAuthorization"):
+        raise RuntimeError("The shared Key Vault must use Azure RBAC, not access policies.")
+    if vault["id"].lower().split("/resourcegroups/")[1].split("/")[0] != central.lower():
+        raise RuntimeError("The Key Vault is not in the configured central resource group.")
+    insights_id = (f"/subscriptions/{subscription}/resourceGroups/{central}"
+                   f"/providers/Microsoft.Insights/components/{config['appInsightsName']}")
+    az("resource", "show", "--ids", insights_id, *common)
+    cosmos_sub = config["cosmosSubscriptionId"]
+    target_account = az("account", "show", "--subscription", subscription)
+    cosmos_account = az("account", "show", "--subscription", cosmos_sub)
+    if target_account["tenantId"].lower() != cosmos_account["tenantId"].lower():
+        raise RuntimeError("Target and Cosmos subscriptions must share an Entra tenant.")
+    cosmos = az("cosmosdb", "show", "--name", config["cosmosAccountName"],
+                "--resource-group", config["cosmosResourceGroupName"], "--subscription", cosmos_sub)
+    if cosmos["documentEndpoint"].rstrip("/").lower() != config["cosmosEndpoint"].rstrip("/").lower():
+        raise RuntimeError("Configured Cosmos endpoint does not match the existing account.")
+    container = az("cosmosdb", "sql", "container", "show", "--account-name", config["cosmosAccountName"],
+                   "--resource-group", config["cosmosResourceGroupName"], "--database-name", config["cosmosDatabaseName"],
+                   "--name", config["cosmosContainerName"], "--subscription", cosmos_sub)
+    check_container_partition_key(container)
+    # Resource list avoids mistaking an authorization failure for a missing app.
+    apps = az("webapp", "list", "--resource-group", app_rg, *common)
+    existing = [app for app in apps if app["name"].lower() == app_name.lower()]
+    if existing:
+        site = existing[0]
+        if (site.get("tags") or {}).get("managed-by") != "robert-brands-linux-bicep":
+            raise RuntimeError("Existing app is not owned by this Linux deployment; refusing to modify it.")
+        if "linux" not in site.get("kind", "").lower() or site.get("serverFarmId", "").lower() != plan["id"].lower():
+            raise RuntimeError("Existing app is not Linux on the configured plan.")
+    print("Read-only infrastructure preflight passed.")
+
+
+if __name__ == "__main__":
+    try:
+        preflight()
+    except (KeyError, ValueError, RuntimeError, json.JSONDecodeError) as error:
+        print(f"Preflight failed: {error}", file=sys.stderr)
+        sys.exit(1)

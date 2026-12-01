@@ -341,3 +341,15 @@ ASALocalRun/
 
 # BeatPulse healthcheck temp database
 healthchecksdb
+
+# Local deployment configuration and generated deployment output
+/config.ps1
+/.azure/validate-status.json
+/infra/main.local.bicepparam
+/infra/main.local.parameters.json
+/infra/main.json
+/infra/main.ci.parameters.json
+/infra/whatif.local.json
+linux-app.zip
+/.setup-secrets-*/
+/tests/.setup-test-*/

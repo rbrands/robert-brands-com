@@ -1,0 +1,115 @@
+# Parallel Linux deployment
+
+These resources are separate from the existing Windows site. The workflows are
+manual only; they do not swap slots, change DNS, modify Cosmos accounts, or
+deploy the old site. The existing Windows workflows **still deploy on matching
+pushes** to `master` and `releases/*`; use a separate branch until integration
+is deliberately approved.
+
+## Prerequisites
+
+- Create the app-specific resource group before deployment. The existing shared
+  Linux plan, vault and Application Insights must be in the configured central
+  resource group in the target subscription. The plan must be in the same
+  region as the new app, have at least Standard SKU and two available slots,
+  and sufficient capacity. Check quota and capacity independently.
+- The target and existing Cosmos subscriptions must share an Entra tenant. The
+  existing SQL database and container must already exist. Check their names,
+  metadata and network reachability from the plan; this deployment neither
+  changes Cosmos firewall rules nor provisions or alters data resources.
+  Preflight reads container metadata and refuses any partition key other than
+  the single Hash path `/partitionKey`; the actual existing path is not yet
+  known and must be confirmed before deployment.
+  Production and both slots share that data and may write to it.
+- Before deploying, compare the existing site's timezone and culture behavior
+  with Linux defaults, especially date displays and calendar exports. These
+  templates do not override the platform timezone or culture.
+- The production app uses `Production`; both preview slots use `Staging` to
+  retain noindex markup without enabling the developer exception page.
+- The vault must use Azure RBAC. Provision only this app's secrets first; each
+  site identity gets Key Vault Secrets User at each named secret, not the vault.
+  The deployment principal needs permission to write role assignments in the
+  shared vault and native Cosmos SQL role assignments in the other subscription,
+  and deployment/resource read and write permissions at all relevant scopes.
+  Allow for identity and role propagation. Developers using identity locally
+  need their own Cosmos data role.
+- Configure GitHub Actions OIDC federation for the explicit repository and
+  trusted branch/ref, with rights in both subscriptions; no publish profile or
+  client secret is used for deployment. Restrict who can run these workflows and
+  protect the deployment branch. Check that the selected app name is new:
+  preflight refuses an existing site lacking this deployment's ownership tag.
+- Keep the existing Entra application registration and its old redirect/logout
+  URIs, credentials and roles. Add the configured callback path and appropriate
+  logout callback URI for each new production, dev and staging host; check
+  reCAPTCHA and TinyMCE domain allowlists too. The optional existing user-login
+  client secret is not an OIDC deployment secret.
+
+## Bootstrap
+
+Copy `config.example.ps1` to ignored `config.ps1`. Fill in the placeholders,
+including the independent Cosmos subscription/resource group, explicit GitHub
+repository and the new Linux app name. No secret is read from existing services.
+Sign in to Azure CLI and GitHub CLI with appropriate permissions. Preview all
+selected operations first:
+
+```powershell
+.\setup.ps1 -All -WhatIf
+.\setup.ps1 -Secrets
+.\setup.ps1 -KeyVault
+.\setup.ps1 -Bicep
+.\setup.ps1 -GitHub
+```
+
+`-All` executes the same order. Validation of all selected targets happens
+before any writes, but native failures can still leave earlier targets updated;
+rerun after fixing the reported failure. Individual updates preserve other user
+secrets and GitHub secrets. `-WhatIf` is offline and checks configuration and
+local tools only; an actual run also verifies the specified vault and repository
+before writes. If local user secrets already contain the legacy
+`SiteDB:AuthorizationKey`, explicitly remove that entry yourself to exercise
+managed identity; setup never deletes unmanaged keys. `-Secrets` uses the
+existing project UserSecretsId. Optional `LocalInsightsConnectionString` is
+local only. Optional `AzureAdClientSecret` is stored in this app's vault secret
+and referenced only if configured; omit it if the existing login needs no secret.
+To remove an obsolete optional secret from a previously configured local setup,
+remove that specific user-secret manually.
+
+`-GitHub` sets exactly `LINUX_AZURE_CLIENT_ID`, `LINUX_AZURE_TENANT_ID`,
+`LINUX_AZURE_SUBSCRIPTION_ID`, and `LINUX_DEPLOYMENT_CONFIG`; the latter holds
+non-confidential deployment parameters, not runtime secrets. `-Bicep` writes
+ignored `infra/main.local.bicepparam`. The committed `main.bicepparam` is a
+placeholder-only example. Neither contains a Cosmos key or raw vault secret.
+
+Run **Linux infrastructure** first with `apply=false`, review the resource
+changes, then deliberately run with `apply=true`. Every run checks existing
+resources, builds Bicep, validates and performs what-if; it rejects deletes and
+changes outside the new site, secret-scoped vault RBAC and native Cosmos roles.
+It also fails closed on ignored, unsupported or unresolved changes and on
+changed nested deployment resources, so Azure what-if limitations can block an
+apply until the preview can be fully inspected. Preview and apply are separate runs and the second repeats
+validation and what-if. Workflow logs include changed resource IDs and property
+paths but not values, to avoid disclosing settings. Independently inspect the
+complete preview through a secure authorized channel and confirm all
+subscription IDs, scopes and expected changes before applying.
+
+After role propagation, run **Linux application** for `dev`, then `staging`, then
+`production` only after review. It builds and tests on Ubuntu, verifies the
+managed Linux target and runtime, deploys the package and requires anonymous
+`/health` to return exactly HTTP 200 without following redirects. Health is
+deliberately independent of Cosmos; separately verify Key Vault reference
+resolution, telemetry, real authentication callbacks and permitted Cosmos reads.
+Only perform data writes when expressly approved. No cloud deployment is
+performed by committing these files.
+
+## Local checks
+
+```powershell
+az bicep version
+az bicep build --file infra\main.bicep --stdout > $null
+python -m unittest discover -s infra -p test_safety.py -v
+.\tests\Setup.Tests.ps1
+```
+
+References: [App Service Key Vault references](https://learn.microsoft.com/azure/app-service/app-service-key-vault-references),
+[Cosmos data-plane RBAC](https://learn.microsoft.com/azure/cosmos-db/nosql/security/how-to-grant-data-plane-role-based-access),
+[GitHub OIDC in Azure](https://docs.github.com/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-azure).

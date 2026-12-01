@@ -72,8 +72,6 @@ namespace robert_brands_com.Models
         public string StravaLink { get; set; }
         [JsonProperty(PropertyName = "stravaEmbedLink", NullValueHandling = NullValueHandling.Ignore), Display(Name = "Strava Embedded", Prompt = "Embedded Link zu Strava"), UIHint("Url")]
         public string StravaEmbedLink { get; set; }
-        [JsonIgnore]
-        public string Language { get; set; } = "de";
         [JsonProperty(PropertyName = "comments", NullValueHandling = NullValueHandling.Ignore)]
         public Comment[] Comments { get; set; }
         public override string ToString()
