@@ -1,0 +1,59 @@
+name: Linux infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply after validation and reviewed what-if'
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: linux-infrastructure
+  cancel-in-progress: false
+
+jobs:
+  infrastructure:
+    runs-on: ubuntu-latest
+    env:
+      LINUX_DEPLOYMENT_CONFIG: ${{ secrets.LINUX_DEPLOYMENT_CONFIG }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.LINUX_AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test infrastructure safety checks
+        run: python3 -m unittest discover -s infra -p test_safety.py
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.LINUX_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.LINUX_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.LINUX_AZURE_SUBSCRIPTION_ID }}
+      - name: Check existing resources and generate non-secret parameters
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 infra/preflight.py
+          python3 -c 'import json,os; p=json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"]); json.dump({"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#","contentVersion":"1.0.0.0","parameters":{k:{"value":v} for k,v in p.items()}},open("infra/main.ci.parameters.json","w"))'
+          az bicep build --file infra/main.bicep --outfile infra/main.json
+      - name: Validate and preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOCATION=$(python3 -c 'import json,os; print(json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"])["location"])')
+          az deployment sub validate --subscription "$AZURE_SUBSCRIPTION_ID" --location "$LOCATION" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --output none
+          az deployment sub what-if --subscription "$AZURE_SUBSCRIPTION_ID" --location "$LOCATION" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --result-format FullResourcePayloads --output json > infra/whatif.local.json
+          python3 infra/verify-whatif.py infra/whatif.local.json
+      - name: Apply infrastructure
+        if: ${{ inputs.apply }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOCATION=$(python3 -c 'import json,os; print(json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"])["location"])')
+          az deployment sub create --subscription "$AZURE_SUBSCRIPTION_ID" --location "$LOCATION" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --output none
+      - name: Remove generated files
+        if: always()
+        run: rm -f infra/main.ci.parameters.json infra/main.json infra/whatif.local.json
