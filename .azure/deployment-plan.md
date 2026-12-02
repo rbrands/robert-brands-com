@@ -32,8 +32,10 @@ Status: Dev deployed; functional validation in progress.
   Infrastructure apply remains manual. The infrastructure workflow has been
   updated locally to preview both phases on relevant pushes to `master`.
   The application workflow has been updated locally to run for pull requests
-  targeting `master` and pushes to `master`; these triggers have not been
-  verified in GitHub Actions yet.
+  targeting `master` and pushes to `master`. The GitHub `dev` environment
+  requires approval by the repository owner, and the matching Entra credential
+  has been created; the old pull-request credential has been removed. The
+  updated workflow and approval have not yet been verified in a live run.
 - The application was deployed to `dev`; the health check and user sign-in
   succeeded.
 - The application uses the same forwarded-header configuration as
@@ -76,8 +78,12 @@ Status: Dev deployed; functional validation in progress.
 - The role-assignment reporting step was tested locally; its live verification
   with the GitHub identity has not been confirmed.
 - The local application workflow change deploys PR merge commits from this
-  repository to `dev`, rejects fork PRs and deploys `master` pushes to `staging`.
-  The dev slot is shared; these triggers have not yet been verified in GitHub Actions.
+  repository to `dev` after environment approval, rejects fork PRs and deploys
+  `master` pushes to `staging`. The protected environment and OIDC credential
+  are configured. The dev slot is shared; these triggers have not yet been
+  verified in GitHub Actions.
+- The temporary `feature/modernize` federated credential remains in place for
+  existing manual workflows and should be removed after it is no longer needed.
 - Relevant pushes to `master` are locally configured to preview both infrastructure
   phases without applying; the automatic preview has not yet been verified in GitHub.
 

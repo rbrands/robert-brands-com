@@ -142,16 +142,29 @@ managed Linux target and runtime, deploys the package and requires anonymous
 `/health` to return exactly HTTP 200 without following redirects. Health is
 deliberately independent of Cosmos; separately verify Key Vault reference
 resolution, telemetry, real authentication callbacks and permitted Cosmos reads.
-Pull requests targeting `master` automatically build the pull request merge
-commit and deploy it to `dev`; updates and reopened pull requests run again.
-Only pull requests from branches in this repository can deploy: fork pull
-requests fail with an explicit message. All PRs share the same dev slot, and
-deployments to that slot cannot run at the same time as manual dev deployments.
+Before enabling the updated workflow, configure the GitHub environment `dev`
+with the intended required reviewer, allow self-review if that reviewer starts
+the run, and disable administrator bypass where available. In the Entra
+deployment app, add a GitHub OIDC federated credential for the environment
+subject `repo:rbrands/robert-brands-com:environment:dev`. Remove the old
+`repo:rbrands/robert-brands-com:pull_request` credential, and review other
+branch-specific credentials that could bypass the approval. Keep the `master`
+credential for staging and infrastructure. Environment protection must be
+available for the repository's GitHub plan and visibility. Create and protect
+the environment before enabling the workflow: GitHub can otherwise create an
+unprotected environment automatically.
+
+Pull requests targeting `master` wait for approval in the `dev` environment
+before building the pull request merge commit and deploying it to `dev`;
+updates and reopened pull requests run again. Manual dev deployments use the
+same approval. Only pull requests from branches in this repository can deploy:
+fork pull requests fail with an explicit message. All PRs share the same dev
+slot, and deployments to that slot cannot run at the same time as manual dev deployments.
 GitHub replaces an existing pending run when another run enters the same
 concurrency group; the slot is not isolated per PR. Pushes to `master`
 automatically deploy that commit to `staging`, sharing a concurrency group
-with manual staging deployments. OIDC federation must allow both the
-repository's `pull_request` subject and its `ref:refs/heads/master` subject.
+with manual staging deployments. Manual staging and production deployments
+still need an OIDC credential for their selected branch.
 There is no automatic production deployment or slot swap.
 The deployment log shows the commit and package hash, verified app, slot, plan,
 runtime, app URL, deployment progress, and each health-check status. A successful
