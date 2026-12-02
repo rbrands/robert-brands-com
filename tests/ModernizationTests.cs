@@ -13,6 +13,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -299,15 +300,18 @@ public sealed class ModernizationTests
     }
 
     [Fact]
-    public async Task TagWriteFailurePropagatesToRequest()
+    public async Task TagWriteFailureDoesNotFailSavedArticle()
     {
+        var articles = new MemoryRepository<Article>();
         var tags = new MemoryRepository<ArticleTag>
         {
             BeforeUpsert = _ => Task.FromException(new InvalidOperationException("Tag write failed"))
         };
-        var page = CreateEditor(new MemoryRepository<Article>(), tags);
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => page.OnPost());
-        Assert.Equal("Tag write failed", exception.Message);
+        var page = CreateEditor(articles, tags);
+
+        Assert.IsType<RedirectToPageResult>(await page.OnPost());
+        Assert.Single(articles.Items);
+        Assert.NotNull(articles.Items.Single().Id);
     }
 
     [Fact]
@@ -349,7 +353,7 @@ public sealed class ModernizationTests
         {
             ["NewsConfig:Blog:WriteAccess"] = "Admin"
         }).Build();
-        return new NewArticleModel(articles, tags, new MemoryActivityLog(), configuration)
+        return new NewArticleModel(articles, tags, new MemoryActivityLog(), configuration, NullLogger<NewArticleModel>.Instance)
         {
             NewArticle = new Article { Id = "Article-test", ListName = "Blog", Summary = "Original", Tags = "test-tag" },
             CallingPage = "/Blog/Index",

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using robert_brands_com.Models;
 using robert_brands_com.Repositories;
 
@@ -19,6 +20,7 @@ namespace robert_brands_com.Pages.Blog
         private ICosmosDBRepository<Article> repository;
         private ICosmosDBRepository<ArticleTag> tagRepository;
         private IConfiguration configuration;
+        private readonly ILogger<NewArticleModel> logger;
         public IEnumerable<Article> Tracks { get; private set; }
         [BindProperty]
         public string CallingPage { get; set; }
@@ -41,12 +43,13 @@ namespace robert_brands_com.Pages.Blog
         [BindProperty]
         public Article NewArticle { get; set; }
 
-        public NewArticleModel(ICosmosDBRepository<Article> repositoryService, ICosmosDBRepository<ArticleTag> tagRepository, IActivityLog activityLogRepository, IConfiguration configuration) : base(activityLogRepository, "NewArticle")
+        public NewArticleModel(ICosmosDBRepository<Article> repositoryService, ICosmosDBRepository<ArticleTag> tagRepository, IActivityLog activityLogRepository, IConfiguration configuration, ILogger<NewArticleModel> logger) : base(activityLogRepository, "NewArticle")
         {
             this.repository = repositoryService;
             this.tagRepository = tagRepository;
             this.NewArticle = new Article();
             this.configuration = configuration;
+            this.logger = logger;
         }
         public async Task<IActionResult> OnGetChangeLinkAsync(string documentid)
         {
@@ -88,7 +91,14 @@ namespace robert_brands_com.Pages.Blog
                 await this.repository.UpsertDocument(NewArticle);
                 if (!String.IsNullOrEmpty(this.NewArticle.Tags))
                 {
-                    await UpdateTagsAsync(NewArticle.Tags, NewArticle.ListName);
+                    try
+                    {
+                        await UpdateTagsAsync(NewArticle.Tags, NewArticle.ListName);
+                    }
+                    catch (Exception exception)
+                    {
+                        logger.LogError(exception, "Failed to update tags for article {ArticleId}.", NewArticle.Id);
+                    }
                 }
                 await this.LogActivity($"Article in {NewArticle.ListName} posted.");
 
