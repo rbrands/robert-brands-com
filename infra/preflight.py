@@ -15,6 +15,10 @@ def az(*args):
     return json.loads(result.stdout)
 
 
+def is_linux_plan(plan):
+    return (plan.get("properties") or {}).get("reserved", plan.get("reserved")) is True
+
+
 def check_container_partition_key(container):
     resource = container.get("resource", container.get("properties", {}).get("resource", container))
     partition = resource.get("partitionKey") or {}
@@ -36,7 +40,7 @@ def preflight():
     az("group", "show", "--name", app_rg, *common)
     plan = az("appservice", "plan", "show", "--name", config["planName"],
               "--resource-group", central, *common)
-    if not plan.get("reserved") or plan["location"].replace(" ", "").lower() != region:
+    if not is_linux_plan(plan) or plan["location"].replace(" ", "").lower() != region:
         raise RuntimeError("The existing plan must be Linux and in the configured region.")
     if plan.get("sku", {}).get("tier", "").lower() not in {
         "standard", "premium", "premiumv2", "premiumv3", "premiumv4", "isolated", "isolatedv2"

@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 
+from preflight import is_linux_plan
+
 
 def az(*args):
     result = subprocess.run(["az", *args, "--output", "json", "--only-show-errors"],
@@ -29,7 +31,7 @@ try:
     site_config = az("webapp", "config", "show", *base, *slot)
     if (site.get("tags") or {}).get("managed-by") != "robert-brands-linux-bicep":
         raise RuntimeError("The target is not owned by this Linux deployment.")
-    if (not plan.get("reserved") or "linux" not in site.get("kind", "").lower()
+    if (not is_linux_plan(plan) or "linux" not in site.get("kind", "").lower()
             or site.get("serverFarmId", "").lower() != plan["id"].lower()
             or site_config.get("linuxFxVersion", "").upper() != "DOTNETCORE|10.0"):
         raise RuntimeError("Target must use the configured Linux plan and .NET 10 runtime.")

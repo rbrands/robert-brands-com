@@ -4,7 +4,8 @@ import json
 import os
 import runpy
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import mock_open, patch
 
 import preflight
 
@@ -90,7 +91,7 @@ class SafetyTests(unittest.TestCase):
         def fake_az(*args):
             calls.append(args)
             if args[:3] == ("appservice", "plan", "show"):
-                return {"reserved": True, "location": "westus", "sku": {"tier": "Standard", "capacity": 1}}
+                return {"properties": {"reserved": True}, "location": "westus", "sku": {"tier": "Standard", "capacity": 1}}
             if args[:2] == ("keyvault", "show"):
                 return {"id": ROOT + "central/providers/microsoft.keyvault/vaults/vault", "properties": {"enableRbacAuthorization": True}}
             if args[:2] == ("account", "show"):
@@ -107,6 +108,44 @@ class SafetyTests(unittest.TestCase):
         container_call = next(call for call in calls if call[:4] == ("cosmosdb", "sql", "container", "show"))
         self.assertIn("old-sub", container_call)
         self.assertNotIn(("webapp", "list"), [call[:2] for call in calls])
+
+    def test_linux_plan_requires_reserved_true_in_supported_response_shapes(self):
+        self.assertTrue(preflight.is_linux_plan({"properties": {"reserved": True}}))
+        self.assertTrue(preflight.is_linux_plan({"reserved": True}))
+        self.assertFalse(preflight.is_linux_plan({"properties": {"reserved": False}}))
+        self.assertFalse(preflight.is_linux_plan({}))
+        self.assertFalse(preflight.is_linux_plan({"reserved": True, "properties": {"reserved": False}}))
+
+    def test_application_deploy_requires_a_linux_plan(self):
+        for reserved in (True, False):
+            with self.subTest(reserved=reserved):
+                calls = []
+
+                def fake_run(args, **kwargs):
+                    calls.append(args[1:3])
+                    if args[1:3] == ["webapp", "show"]:
+                        result = {"tags": {"managed-by": "robert-brands-linux-bicep"},
+                                  "kind": "app,linux", "serverFarmId": "plan-id",
+                                  "defaultHostName": "example.azurewebsites.net"}
+                    elif args[1:3] == ["appservice", "plan"]:
+                        result = {"id": "plan-id", "properties": {"reserved": reserved}}
+                    elif args[1:3] == ["webapp", "config"]:
+                        result = {"linuxFxVersion": "DOTNETCORE|10.0"}
+                    else:
+                        result = {}
+                    return SimpleNamespace(returncode=0, stdout=json.dumps(result))
+
+                env = {"LINUX_DEPLOYMENT_CONFIG": json.dumps(CONFIG), "AZURE_SUBSCRIPTION_ID": "new-sub",
+                       "TARGET": "dev", "GITHUB_OUTPUT": "output"}
+                with patch.dict(os.environ, env), patch("subprocess.run", side_effect=fake_run), \
+                        patch("builtins.open", mock_open()), contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    if reserved:
+                        runpy.run_path(os.path.join(os.path.dirname(__file__), "deploy-app.py"))
+                    else:
+                        with self.assertRaises(SystemExit):
+                            runpy.run_path(os.path.join(os.path.dirname(__file__), "deploy-app.py"))
+                self.assertEqual(["webapp", "deploy"] in calls, reserved)
 
     def test_partition_key_metadata_shapes_and_hierarchical_rejection(self):
         preflight.check_container_partition_key({"resource": {"partitionKey": {"paths": ["/partitionKey"], "kind": "Hash"}}})
