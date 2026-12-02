@@ -194,8 +194,9 @@ class SafetyTests(unittest.TestCase):
 
                 env = {"LINUX_DEPLOYMENT_CONFIG": json.dumps(CONFIG), "AZURE_SUBSCRIPTION_ID": "new-sub",
                        "TARGET": "dev", "GITHUB_OUTPUT": "output"}
+                output = io.StringIO()
                 with patch.dict(os.environ, env), patch("subprocess.run", side_effect=fake_run), \
-                        patch("builtins.open", mock_open()), contextlib.redirect_stdout(io.StringIO()), \
+                        patch("builtins.open", mock_open()) as github_output, contextlib.redirect_stdout(output), \
                         contextlib.redirect_stderr(io.StringIO()):
                     if reserved:
                         runpy.run_path(os.path.join(os.path.dirname(__file__), "deploy-app.py"))
@@ -203,6 +204,14 @@ class SafetyTests(unittest.TestCase):
                         with self.assertRaises(SystemExit):
                             runpy.run_path(os.path.join(os.path.dirname(__file__), "deploy-app.py"))
                 self.assertEqual(["webapp", "deploy"] in calls, reserved)
+                self.assertIn("Checking target: app=new-app, resource group=app-rg, slot=dev.", output.getvalue())
+                if reserved:
+                    self.assertIn("Target verified: owned Linux app, plan=plan, runtime=.NET 10.", output.getvalue())
+                    self.assertIn("App URL: https://example.azurewebsites.net", output.getvalue())
+                    self.assertIn("Azure CLI deployment to dev completed successfully.", output.getvalue())
+                    github_output().write.assert_called_once_with("health_url=https://example.azurewebsites.net/health\n")
+                else:
+                    self.assertNotIn("Target verified", output.getvalue())
 
     def test_partition_key_metadata_shapes_and_hierarchical_rejection(self):
         preflight.check_container_partition_key({"resource": {"partitionKey": {"paths": ["/partitionKey"], "kind": "Hash"}}})

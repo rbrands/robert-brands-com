@@ -127,6 +127,9 @@ managed Linux target and runtime, deploys the package and requires anonymous
 `/health` to return exactly HTTP 200 without following redirects. Health is
 deliberately independent of Cosmos; separately verify Key Vault reference
 resolution, telemetry, real authentication callbacks and permitted Cosmos reads.
+The deployment log shows the commit and package hash, verified app, slot, plan,
+runtime, app URL, deployment progress, and each health-check status. A successful
+health check confirms only that the endpoint responded at that moment.
 Only perform data writes when expressly approved. No cloud deployment is
 performed by committing these files.
 

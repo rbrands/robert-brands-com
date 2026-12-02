@@ -41,6 +41,8 @@ jobs:
           dotnet test tests/robert-brands-com.Tests.csproj --configuration Release --no-build --no-restore
           dotnet publish robert-brands-com.csproj --configuration Release --no-restore --output publish
           (cd publish && zip -qr ../linux-app.zip .)
+          echo "Source commit: $GITHUB_SHA"
+          sha256sum linux-app.zip
       - uses: azure/login@v2
         with:
           client-id: ${{ secrets.LINUX_AZURE_CLIENT_ID }}
@@ -57,10 +59,11 @@ jobs:
           HEALTH_URL: ${{ steps.deploy.outputs.health_url }}
         run: |
           set -euo pipefail
+          echo "Checking $HEALTH_URL"
           for attempt in $(seq 1 12); do
             status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$HEALTH_URL" || true)
-            if [ "$status" = "200" ]; then echo "Health check passed."; exit 0; fi
             echo "Health check attempt $attempt: HTTP ${status:-000}"
+            if [ "$status" = "200" ]; then echo "Health check passed."; exit 0; fi
             sleep 10
           done
           echo 'Health check did not return 200.' >&2

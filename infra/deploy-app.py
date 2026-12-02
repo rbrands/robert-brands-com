@@ -25,6 +25,7 @@ try:
     app = config["appName"]
     base = ["--name", app, "--resource-group", group, "--subscription", subscription]
     slot = [] if target == "production" else ["--slot", target]
+    print(f"Checking target: app={app}, resource group={group}, slot={target}.", flush=True)
     site = az("webapp", "show", *base, *slot)
     plan = az("appservice", "plan", "show", "--name", config["planName"],
               "--resource-group", config["centralResourceGroupName"], "--subscription", subscription)
@@ -38,10 +39,13 @@ try:
     host = site["defaultHostName"]
     if not host or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-." for c in host):
         raise ValueError("Invalid App Service host name")
+    print(f"Target verified: owned Linux app, plan={config['planName']}, runtime=.NET 10.", flush=True)
+    print(f"App URL: https://{host}", flush=True)
+    print("Deploying linux-app.zip; waiting for Azure CLI to complete.", flush=True)
     az("webapp", "deploy", *base, *slot, "--src-path", "linux-app.zip", "--type", "zip")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         output.write(f"health_url=https://{host}/health\n")
-    print(f"Deployment to {target} completed.")
+    print(f"Azure CLI deployment to {target} completed successfully.", flush=True)
 except (KeyError, ValueError, RuntimeError, json.JSONDecodeError) as error:
     print(f"Deployment failed: {error}", file=sys.stderr)
     sys.exit(1)
