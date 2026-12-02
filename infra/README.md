@@ -1,8 +1,9 @@
 # Parallel Linux deployment
 
-These resources are separate from the existing Windows site. The workflows are
-manual only; they do not swap slots, change DNS, modify Cosmos accounts, or
-deploy the old site. The existing Windows workflows **still deploy on matching
+These resources are separate from the existing Windows site. The infrastructure
+workflow is manual; the application workflow is manual or runs for pushes to
+`master` and pull requests targeting `master`. Neither swaps slots, changes DNS, modifies Cosmos accounts,
+or deploys the old site. The existing Windows workflows **still deploy on matching
 pushes** to `master` and `releases/*`; use a separate branch until integration
 is deliberately approved.
 
@@ -131,6 +132,17 @@ managed Linux target and runtime, deploys the package and requires anonymous
 `/health` to return exactly HTTP 200 without following redirects. Health is
 deliberately independent of Cosmos; separately verify Key Vault reference
 resolution, telemetry, real authentication callbacks and permitted Cosmos reads.
+Pull requests targeting `master` automatically build the pull request merge
+commit and deploy it to `dev`; updates and reopened pull requests run again.
+Only pull requests from branches in this repository can deploy: fork pull
+requests fail with an explicit message. All PRs share the same dev slot, and
+deployments to that slot cannot run at the same time as manual dev deployments.
+GitHub replaces an existing pending run when another run enters the same
+concurrency group; the slot is not isolated per PR. Pushes to `master`
+automatically deploy that commit to `staging`, sharing a concurrency group
+with manual staging deployments. OIDC federation must allow both the
+repository's `pull_request` subject and its `ref:refs/heads/master` subject.
+There is no automatic production deployment or slot swap.
 The deployment log shows the commit and package hash, verified app, slot, plan,
 runtime, app URL, deployment progress, and each health-check status. A successful
 health check confirms only that the endpoint responded at that moment.

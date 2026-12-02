@@ -1,6 +1,12 @@
 name: Linux application
 
 on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
   workflow_dispatch:
     inputs:
       target:
@@ -18,7 +24,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: linux-application-${{ inputs.target }}
+  group: linux-application-${{ github.event_name == 'pull_request' && 'dev' || github.event_name == 'push' && 'staging' || inputs.target }}
   cancel-in-progress: false
 
 jobs:
@@ -27,8 +33,13 @@ jobs:
     env:
       LINUX_DEPLOYMENT_CONFIG: ${{ secrets.LINUX_DEPLOYMENT_CONFIG }}
       AZURE_SUBSCRIPTION_ID: ${{ secrets.LINUX_AZURE_SUBSCRIPTION_ID }}
-      TARGET: ${{ inputs.target }}
+      TARGET: ${{ github.event_name == 'pull_request' && 'dev' || github.event_name == 'push' && 'staging' || inputs.target }}
     steps:
+      - name: Require a pull request from this repository
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          echo "::error::Automatic dev deployment is restricted to pull requests from this repository."
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
