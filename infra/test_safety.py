@@ -213,6 +213,37 @@ class SafetyTests(unittest.TestCase):
                 else:
                     self.assertNotIn("Target verified", output.getvalue())
 
+    def test_application_deploy_reports_azure_cli_error(self):
+        error_message = ""
+
+        def fake_run(args, **kwargs):
+            if args[1:3] == ["webapp", "show"]:
+                result = {"tags": {"managed-by": "robert-brands-linux-bicep"},
+                          "kind": "app,linux", "appServicePlanId": "plan-id",
+                          "defaultHostName": "example.azurewebsites.net"}
+            elif args[1:3] == ["appservice", "plan"]:
+                result = {"id": "plan-id", "properties": {"reserved": True}}
+            elif args[1:3] == ["webapp", "config"]:
+                result = {"linuxFxVersion": "DOTNETCORE|10.0"}
+            else:
+                return SimpleNamespace(returncode=1, stdout="not logged", stderr=error_message)
+            return SimpleNamespace(returncode=0, stdout=json.dumps(result), stderr="")
+
+        env = {"LINUX_DEPLOYMENT_CONFIG": json.dumps(CONFIG), "AZURE_SUBSCRIPTION_ID": "new-sub",
+               "TARGET": "dev", "GITHUB_OUTPUT": "output"}
+        for error_message, expected in (("ERROR: deployment timed out", "ERROR: deployment timed out"),
+                                        ("", "Azure CLI did not provide an error message.")):
+            with self.subTest(error_message=error_message):
+                errors = io.StringIO()
+                with patch.dict(os.environ, env), patch("subprocess.run", side_effect=fake_run), \
+                        patch("builtins.open", mock_open()) as github_output, contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(errors), self.assertRaises(SystemExit) as exit_error:
+                    runpy.run_path(os.path.join(os.path.dirname(__file__), "deploy-app.py"))
+                self.assertEqual(exit_error.exception.code, 1)
+                self.assertIn(expected, errors.getvalue())
+                self.assertNotIn("not logged", errors.getvalue())
+                github_output.assert_not_called()
+
     def test_partition_key_metadata_shapes_and_hierarchical_rejection(self):
         preflight.check_container_partition_key({"resource": {"partitionKey": {"paths": ["/partitionKey"], "kind": "Hash"}}})
         preflight.check_container_partition_key({"properties": {"resource": {"partitionKey": {"paths": ["/partitionKey"]}}}})

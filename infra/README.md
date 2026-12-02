@@ -169,6 +169,8 @@ There is no automatic production deployment or slot swap.
 The deployment log shows the commit and package hash, verified app, slot, plan,
 runtime, app URL, deployment progress, and each health-check status. A successful
 health check confirms only that the endpoint responded at that moment.
+If an Azure CLI deployment operation fails, its error output is included in
+the workflow log; review log visibility before sharing it.
 For temporary sign-in proxy diagnostics, set the slot app setting
 `Logging__LogLevel__Microsoft.AspNetCore.HttpOverrides` to `Debug`. The
 `Sign-in proxy diagnostics` log records the immediate peer IP and forwarded

@@ -11,7 +11,9 @@ def az(*args):
     result = subprocess.run(["az", *args, "--output", "json", "--only-show-errors"],
                             capture_output=True, text=True, check=False)
     if result.returncode:
-        raise RuntimeError(f"Azure operation failed: {' '.join(args[:3])}")
+        details = result.stderr.strip() or "Azure CLI did not provide an error message."
+        raise RuntimeError(f"Azure operation failed: {' '.join(args[:3])} "
+                           f"(exit code {result.returncode}): {details}")
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
