@@ -121,11 +121,35 @@ database or container. Both subscriptions must be in the same Entra tenant.
 registrations affects the shared site, and public page requests write activity
 logs. Do not run write tests without explicit approval.
 
-The Linux workflows run **manually**, with no automatic slot swap or DNS change.
-The existing Windows workflows are unchanged and still deploy on matching
-pushes to `master` and `releases/*`. In particular, do not merge or push to
-those branches merely to enable the new workflows without considering the
-existing deployment.
+The Linux workflows do not automatically swap slots or change DNS. The existing
+Windows workflows are unchanged and still deploy on matching pushes to `master`
+and `releases/*`. In particular, do not merge or push to those branches merely
+to enable the new workflows without considering the existing deployment.
+
+### Application deployments
+
+| Trigger | Target | Approval |
+|---|---|---|
+| Pull request to `master` from a branch in this repository | `dev` | Required before build and deployment |
+| Push to `master` | `staging` | Automatic |
+| Manual **Linux application** run | `dev`, `staging` or `production` | Required for `dev` |
+
+For a pull request, open its workflow run in **Actions**, select **Review
+deployments**, then **Approve and deploy**. The workflow builds the PR merge
+commit after approval. Fork PRs are rejected. All PRs share one dev slot;
+pending runs in the same concurrency group can be replaced by newer runs.
+
+To deploy manually, open **Actions → Linux application → Run workflow**, select
+the branch and target, and start the run. A manual `dev` run also waits for
+approval. Manual `staging` and `production` runs require a federated credential
+for the selected branch. A manual run deploys that branch, not the PR merge
+commit. Workflows and dispatch inputs must be available on the default branch.
+
+The GitHub `dev` environment is a workflow approval gate, not a separate Azure
+slot. Its reviewer and the matching Azure credential must be configured before
+enabling the workflow; see [OIDC setup](#3-trust-the-github-workflow-with-oidc).
+Infrastructure changes on `master` trigger an automatic preview; applying
+infrastructure remains manual. Production slot swaps are not automated.
 
 ### Initial setup
 
@@ -221,10 +245,9 @@ From the toolkit root, add a federated credential to the deployment app:
   -ConnectGraph
 ```
 
-Use the exact protected branch from which the manual workflow will run, for
-example `feature/modernize` while testing. Add another explicit credential
-before deploying from a different branch. The current workflows do not specify
-a GitHub Environment, so their branch subject is:
+Use `master` for automatic staging deployments and infrastructure previews.
+Manual infrastructure, staging and production runs from another branch require
+an explicit credential for that branch. Their branch subject is:
 
 ```text
 Issuer:   https://token.actions.githubusercontent.com
@@ -232,8 +255,25 @@ Subject:  repo:rbrands/robert-brands-com:ref:refs/heads/<TRUSTED_BRANCH>
 Audience: api://AzureADTokenExchange
 ```
 
-Restrict workflow execution and protect every trusted branch. Do not add a
-pull-request credential for these deployment workflows. The toolkit skips an
+PR and manual `dev` deployments instead use the GitHub environment `dev`. In
+GitHub repository settings, configure this environment with a required reviewer.
+Leave **Prevent self-review** disabled if the reviewer also starts deployments;
+disable administrator bypass where available. Required-reviewer availability
+depends on the repository's visibility and GitHub plan. Configure the environment
+before enabling the workflow: GitHub can otherwise create it without protection.
+
+Add a federated credential to the deployment app with:
+
+```text
+Issuer:   https://token.actions.githubusercontent.com
+Subject:  repo:rbrands/robert-brands-com:environment:dev
+Audience: api://AzureADTokenExchange
+```
+
+Remove any credential for `repo:rbrands/robert-brands-com:pull_request` and
+review temporary branch credentials that could bypass the environment approval.
+Keep the `master` credential. Restrict workflow execution and protect every
+trusted branch. The toolkit skips an
 existing credential with the same name; verify its issuer, subject and
 audience instead of assuming it was updated. Consult the toolkit's
 [federation instructions](https://github.com/rbrands/cloud-admin-toolkit/tree/main/entra#add-federatedcredentialforgithub)
@@ -289,10 +329,10 @@ non-confidential deployment parameters, not the runtime secrets.
 3. Allow identity and role assignments to propagate. Add the new app and slot
    callback/logout URIs to the **existing** user-login registration without
    removing old URIs. Check reCAPTCHA and TinyMCE domain allowlists.
-4. Run **Linux application** for `dev`, verify it, then separately deploy
-   `staging` and `production` after review. Workflows must exist on GitHub's
-   default branch to be available for manual dispatch; selecting a different
-   trusted branch runs the workflow from that branch.
+4. Run **Linux application** for `dev` and approve it, verify the result, then
+   separately deploy `staging` and `production` after review. See
+   [application deployments](#application-deployments) for automatic and
+   manual triggers.
 5. `/health` confirms process health only. Separately verify Key Vault
    references, telemetry, Entra sign-in and permitted Cosmos reads. Do not
    assume a successful health check proves database connectivity.
