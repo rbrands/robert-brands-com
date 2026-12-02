@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import uuid
 
 
 def az(*args):
@@ -17,6 +18,46 @@ def az(*args):
 
 def is_linux_plan(plan):
     return (plan.get("properties") or {}).get("reserved", plan.get("reserved")) is True
+
+
+def plan_id(site):
+    value = (site.get("properties") or {}).get(
+        "serverFarmId", site.get("serverFarmId") or site.get("appServicePlanId", ""))
+    return value if isinstance(value, str) else ""
+
+
+def deployment_principals(config, subscription):
+    common = ["--name", config["appName"], "--resource-group", config["appResourceGroupName"],
+              "--subscription", subscription]
+    plan = az("appservice", "plan", "show", "--name", config["planName"],
+              "--resource-group", config["centralResourceGroupName"], "--subscription", subscription)
+    if not is_linux_plan(plan):
+        raise RuntimeError("The configured plan is not Linux.")
+    principals = []
+    for slot in (None, "dev", "staging"):
+        site = az("webapp", "show", *common, *(["--slot", slot] if slot else []))
+        expected_id = (f"/subscriptions/{subscription}/resourceGroups/{config['appResourceGroupName']}"
+                       f"/providers/Microsoft.Web/sites/{config['appName']}")
+        if slot:
+            expected_id += f"/slots/{slot}"
+        if (site.get("id", "").lower() != expected_id.lower()
+                or (site.get("tags") or {}).get("managed-by") != "robert-brands-linux-bicep"
+                or "linux" not in site.get("kind", "").lower()
+                or plan_id(site).lower() != plan["id"].lower()):
+            raise RuntimeError(f"Unexpected app or plan for {slot or 'production'}.")
+        identity = site.get("identity") or {}
+        if identity.get("type") != "SystemAssigned":
+            raise RuntimeError(f"System-assigned identity is missing for {slot or 'production'}.")
+        principal_id = identity.get("principalId")
+        if not isinstance(principal_id, str):
+            raise RuntimeError(f"Principal ID is missing for {slot or 'production'}.")
+        principal = str(uuid.UUID(principal_id))
+        if principal == str(uuid.UUID(int=0)):
+            raise ValueError("An app identity has an empty principal ID.")
+        principals.append(principal)
+    if len(set(principals)) != 3:
+        raise ValueError("The app and slots must have distinct managed identities.")
+    return principals
 
 
 def check_container_partition_key(container):
@@ -76,7 +117,7 @@ def preflight():
         site = existing[0]
         if (site.get("tags") or {}).get("managed-by") != "robert-brands-linux-bicep":
             raise RuntimeError("Existing app is not owned by this Linux deployment; refusing to modify it.")
-        if "linux" not in site.get("kind", "").lower() or site.get("serverFarmId", "").lower() != plan["id"].lower():
+        if "linux" not in site.get("kind", "").lower() or plan_id(site).lower() != plan["id"].lower():
             raise RuntimeError("Existing app is not Linux on the configured plan.")
     print("Read-only infrastructure preflight passed.")
 

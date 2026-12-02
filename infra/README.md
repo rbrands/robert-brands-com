@@ -87,17 +87,30 @@ non-confidential deployment parameters, not runtime secrets. `-Bicep` writes
 ignored `infra/main.local.bicepparam`. The committed `main.bicepparam` is a
 placeholder-only example. Neither contains a Cosmos key or raw vault secret.
 
-Run **Linux infrastructure** first with `apply=false`, review the resource
-changes, then deliberately run with `apply=true`. Every run checks existing
-resources, builds Bicep, validates and performs what-if; it rejects deletes and
-changes outside the new site, secret-scoped vault RBAC and native Cosmos roles.
-It also fails closed on ignored, unsupported or unresolved changes and on
-changed nested deployment resources, so Azure what-if limitations can block an
-apply until the preview can be fully inspected. Preview and apply are separate runs and the second repeats
-validation and what-if. Workflow logs include changed resource IDs and property
-paths but not values, to avoid disclosing settings. Independently inspect the
-complete preview through a secure authorized channel and confirm all
-subscription IDs, scopes and expected changes before applying.
+Run **Linux infrastructure** in two phases, selecting the trusted feature
+branch for each run:
+
+1. Select `phase=app`, `apply=false`; review the app and slot changes. Only
+   after approval run `phase=app`, `apply=true`. This creates the apps and their
+   system-assigned identities, but does not deploy the application package or
+   grant access to Key Vault or Cosmos.
+2. Select `phase=roles`, `apply=false`; this reads and verifies the three
+   existing owned apps and their identities and previews their secret-scoped
+   vault and container-scoped Cosmos roles. After reviewing and approving that
+   preview, run `phase=roles`, `apply=true`. The app and slots are not ready
+   for use until these role assignments propagate.
+
+Each phase uses a resource-group deployment, repeats validation and what-if
+before applying, and rejects deletes, unexpected changes, unsupported or
+unresolved results. During the roles phase only, `Ignore` is allowed for the
+exact owned app and slot resource IDs, which that phase does not deploy; all
+other ignored resources are rejected. Azure what-if limitations can therefore
+still block an apply. Workflow logs include resource IDs and property paths but
+not values. Independently inspect the full preview through a secure authorized
+channel and confirm all subscription IDs, scopes and expected changes.
+
+The workflow definition and its dispatch inputs must be available on the
+default branch; updating that branch can trigger the existing Windows workflow.
 
 After role propagation, run **Linux application** for `dev`, then `staging`, then
 `production` only after review. It builds and tests on Ubuntu, verifies the

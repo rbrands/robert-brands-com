@@ -188,14 +188,13 @@ is different and is used for Azure role assignments. No deployment client
 secret is created.
 
 The app-resource-group role alone is **not sufficient** for this project's
-subscription-scope Bicep deployment. Have an authorized administrator review
+cross-resource-group Bicep deployment. Have an authorized administrator review
 and grant the additional permissions at the appropriate scopes:
 
 | Scope | Deployment identity needs |
 |---|---|
-| Target subscription | Permission to validate and create subscription-scope deployments. |
-| App resource group | Read and deploy the app and slots, including resource-group nested deployments. |
-| Central resource group / existing resources | Read the plan, Key Vault and Application Insights; deploy the nested Key Vault role module. Create Azure RBAC role assignments at the relevant secret scopes. |
+| App resource group | Validate and create resource-group deployments, and read and deploy the app and slots. |
+| Central resource group / existing resources | Read the plan, Key Vault and Application Insights; use the existing plan; deploy the nested Key Vault role module. Create Azure RBAC role assignments at the relevant secret scopes. |
 | Existing Cosmos resource group / account in the old subscription | Read account and container metadata, create the nested resource-group deployment, and manage native Cosmos SQL role assignments on the existing account. |
 
 These are control-plane permissions for the deployment identity. They are
@@ -280,12 +279,13 @@ non-confidential deployment parameters, not the runtime secrets.
 #### 5. Preview and deploy
 
 1. Confirm Azure targets, cross-subscription permissions, network access and
-   policies. Run **Linux infrastructure** manually with `apply=false`.
-   Review the full Azure what-if through an authorized secure channel: no
-   unrelated resources, Windows app, DNS or Cosmos data resources may change.
-   The workflow's safety guard rejects unexpected or unresolved changes.
-2. Only after approving the concrete changes, run the workflow with
-   `apply=true`. It repeats validation and what-if before applying.
+   policies. Run **Linux infrastructure** with `phase=app` and `apply=false`.
+   Review the full Azure what-if through an authorized secure channel, then
+   run `phase=app` with `apply=true` only after approving the changes.
+2. After the new managed identities exist, run the workflow with `phase=roles`
+   and `apply=false`; review the identity-specific Key Vault and Cosmos roles.
+   Only after approval run `phase=roles` with `apply=true`. Each apply repeats
+   validation and what-if. The app is not ready to use until roles propagate.
 3. Allow identity and role assignments to propagate. Add the new app and slot
    callback/logout URIs to the **existing** user-login registration without
    removing old URIs. Check reCAPTCHA and TinyMCE domain allowlists.

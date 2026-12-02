@@ -1,6 +1,12 @@
-targetScope = 'subscription'
+targetScope = 'resourceGroup'
 
 param location string
+@allowed([
+  'app'
+  'roles'
+])
+param phase string = 'app'
+param principalIds array = []
 param tags object = {
   environment: 'prod'
   'managed-by': 'robert-brands-linux-bicep'
@@ -40,7 +46,7 @@ resource insights 'Microsoft.Insights/components@2020-02-02' existing = {
   scope: resourceGroup(centralResourceGroupName)
 }
 
-module app 'modules/app-service.bicep' = {
+module app 'modules/app-service.bicep' = if (phase == 'app') {
   name: 'linux-site'
   scope: resourceGroup(appResourceGroupName)
   params: {
@@ -63,34 +69,29 @@ module app 'modules/app-service.bicep' = {
   }
 }
 
-var principals = [
-  app.outputs.productionPrincipalId
-  app.outputs.devPrincipalId
-  app.outputs.stagingPrincipalId
-]
-module cosmosRoles 'modules/cosmos-rbac.bicep' = [for i in range(0, 3): {
+module cosmosRoles 'modules/cosmos-rbac.bicep' = [for (principalId, i) in principalIds: if (phase == 'roles') {
   name: 'cosmos-role-${i}'
   scope: resourceGroup(cosmosSubscriptionId, cosmosResourceGroupName)
   params: {
     accountName: cosmosAccountName
     databaseName: cosmosDatabaseName
     containerName: cosmosContainerName
-    principalId: principals[i]
+    principalId: principalId
   }
 }]
-module vaultRoles 'modules/keyvault-rbac.bicep' = [for i in range(0, 3): {
+module vaultRoles 'modules/keyvault-rbac.bicep' = [for (principalId, i) in principalIds: if (phase == 'roles') {
   name: 'vault-role-${i}'
   scope: resourceGroup(centralResourceGroupName)
   params: {
     vaultName: keyVaultName
-    principalId: principals[i]
+    principalId: principalId
     useAzureAdClientSecret: useAzureAdClientSecret
   }
 }]
 
-output productionUrl string = app.outputs.productionUrl
-output devUrl string = app.outputs.devUrl
-output stagingUrl string = app.outputs.stagingUrl
-output productionPrincipalId string = app.outputs.productionPrincipalId
-output devPrincipalId string = app.outputs.devPrincipalId
-output stagingPrincipalId string = app.outputs.stagingPrincipalId
+output productionUrl string = phase == 'app' ? app!.outputs.productionUrl : ''
+output devUrl string = phase == 'app' ? app!.outputs.devUrl : ''
+output stagingUrl string = phase == 'app' ? app!.outputs.stagingUrl : ''
+output productionPrincipalId string = phase == 'app' ? app!.outputs.productionPrincipalId : ''
+output devPrincipalId string = phase == 'app' ? app!.outputs.devPrincipalId : ''
+output stagingPrincipalId string = phase == 'app' ? app!.outputs.stagingPrincipalId : ''

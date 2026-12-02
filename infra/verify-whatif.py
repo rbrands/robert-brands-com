@@ -16,7 +16,12 @@ def print_delta(items):
         print_delta(item.get("children"))
 
 
-def verify(config, subscription, result):
+def verify(config, subscription, result, phase, principal_ids=None):
+    if phase not in {"app", "roles"}:
+        raise ValueError("Invalid deployment phase")
+    principals = {str(principal).lower() for principal in (principal_ids or [])}
+    if phase == "roles" and (len(principals) != 3 or any(not re.fullmatch(GUID, p) for p in principals)):
+        raise ValueError("Expected three distinct managed identity IDs")
     subscription = subscription.lower()
     root = f"/subscriptions/{subscription}/resourcegroups/"
     app = (root + config["appResourceGroupName"] + "/providers/Microsoft.Web/sites/" + config["appName"]).lower()
@@ -34,13 +39,17 @@ def verify(config, subscription, result):
         kind = change["changeType"].lower()
         if kind == "nochange":
             continue
+        resource = change["resourceId"].lower()
+        if phase == "roles" and kind == "ignore" and resource in allowed_sites:
+            print(f"ignore existing app resource: {resource}")
+            continue
         if kind not in {"create", "modify"}:
             raise ValueError(f"Unsafe change type: {kind}")
-        resource = change["resourceId"].lower()
-        allowed_app = resource in allowed_sites
-        allowed_cosmos = bool(re.fullmatch(re.escape(cosmos + "/sqlroleassignments/") + GUID, resource))
-        allowed_vault = any(re.fullmatch(re.escape(vault + "/secrets/" + name + "/providers/microsoft.authorization/roleassignments/") + GUID, resource)
-                            for name in secret_names)
+        allowed_app = phase == "app" and resource in allowed_sites
+        allowed_cosmos = phase == "roles" and bool(re.fullmatch(re.escape(cosmos + "/sqlroleassignments/") + GUID, resource))
+        allowed_vault = phase == "roles" and any(
+            re.fullmatch(re.escape(vault + "/secrets/" + name + "/providers/microsoft.authorization/roleassignments/") + GUID, resource)
+            for name in secret_names)
         if not (allowed_app or allowed_cosmos or allowed_vault):
             raise ValueError(f"Unexpected resource change: {resource}")
         if allowed_cosmos:
@@ -48,12 +57,14 @@ def verify(config, subscription, result):
             expected_scope = f"{cosmos}/dbs/{config['cosmosDatabaseName']}/colls/{config['cosmosContainerName']}".lower()
             expected_role = cosmos + "/sqlroledefinitions/00000000-0000-0000-0000-000000000002"
             if (str(properties.get("scope", "")).lower() != expected_scope or
-                    str(properties.get("roleDefinitionId", "")).lower() != expected_role):
+                    str(properties.get("roleDefinitionId", "")).lower() != expected_role or
+                    str(properties.get("principalId", "")).lower() not in principals):
                 raise ValueError("Cosmos role scope or definition is unexpected or unresolved")
         if allowed_vault:
             properties = (change.get("after") or {}).get("properties") or {}
             expected_role = f"/subscriptions/{subscription}/providers/microsoft.authorization/roledefinitions/4633458b-17de-408a-b874-0445c86b69e6"
-            if str(properties.get("roleDefinitionId", "")).lower() != expected_role:
+            if (str(properties.get("roleDefinitionId", "")).lower() != expected_role or
+                    str(properties.get("principalId", "")).lower() not in principals):
                 raise ValueError("Key Vault role definition is unexpected or unresolved")
         print(f"{kind}: {resource}")
         print_delta(change.get("delta"))
@@ -62,8 +73,14 @@ def verify(config, subscription, result):
 
 if __name__ == "__main__":
     try:
+        with open("infra/main.ci.parameters.json", encoding="utf-8") as file:
+            parameters = json.load(file)["parameters"]
+        phase = os.environ["DEPLOYMENT_PHASE"]
+        if parameters["phase"]["value"] != phase:
+            raise ValueError("Deployment phase does not match parameters")
         with open(sys.argv[1], encoding="utf-8") as file:
-            verify(json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"]), os.environ["AZURE_SUBSCRIPTION_ID"], json.load(file))
+            verify(json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"]), os.environ["AZURE_SUBSCRIPTION_ID"],
+                   json.load(file), phase, parameters.get("principalIds", {}).get("value"))
     except (OSError, KeyError, ValueError, json.JSONDecodeError) as error:
         print(f"Unsafe or invalid what-if: {error}", file=sys.stderr)
         sys.exit(1)
