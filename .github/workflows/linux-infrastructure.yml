@@ -1,6 +1,12 @@
 name: Linux infrastructure
 
 on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'infra/**'
+      - '.github/workflows/linux-infrastructure.yml'
   workflow_dispatch:
     inputs:
       phase:
@@ -27,11 +33,16 @@ concurrency:
 
 jobs:
   infrastructure:
+    name: Infrastructure ${{ matrix.phase }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: ${{ fromJSON(github.event_name == 'push' && '["app","roles"]' || format('[{0}]', toJSON(inputs.phase))) }}
     env:
       LINUX_DEPLOYMENT_CONFIG: ${{ secrets.LINUX_DEPLOYMENT_CONFIG }}
       AZURE_SUBSCRIPTION_ID: ${{ secrets.LINUX_AZURE_SUBSCRIPTION_ID }}
-      DEPLOYMENT_PHASE: ${{ inputs.phase }}
+      DEPLOYMENT_PHASE: ${{ matrix.phase }}
     steps:
       - uses: actions/checkout@v4
       - name: Test infrastructure safety checks
@@ -57,16 +68,16 @@ jobs:
           az deployment group what-if --subscription "$AZURE_SUBSCRIPTION_ID" --resource-group "$RESOURCE_GROUP" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --result-format FullResourcePayloads --no-pretty-print --output json > infra/whatif.local.json
           python3 infra/verify-whatif.py infra/whatif.local.json
       - name: Apply infrastructure
-        if: ${{ inputs.apply }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
         shell: bash
         run: |
           set -euo pipefail
           RESOURCE_GROUP=$(python3 -c 'import json,os; print(json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"])["appResourceGroupName"])')
           az deployment group create --subscription "$AZURE_SUBSCRIPTION_ID" --resource-group "$RESOURCE_GROUP" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --output none
       - name: Report and verify role assignments
-        if: ${{ inputs.phase == 'roles' }}
+        if: ${{ matrix.phase == 'roles' }}
         env:
-          REQUIRE_ASSIGNMENTS: ${{ inputs.apply }}
+          REQUIRE_ASSIGNMENTS: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
         run: python3 infra/verify-role-assignments.py
       - name: Remove generated files
         if: always()

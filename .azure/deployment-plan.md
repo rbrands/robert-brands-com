@@ -29,9 +29,11 @@ Status: Dev deployed; functional validation in progress.
   roles phase targets each app identity with secret-scoped Key Vault access
   and container-scoped Cosmos DB data access.
 - GitHub Actions uses OIDC and separate infrastructure and application workflows.
-  Infrastructure remains manual. The application workflow has been updated
-  locally to run for pull requests targeting `master` and pushes to `master`;
-  neither trigger has been verified in GitHub Actions yet.
+  Infrastructure apply remains manual. The infrastructure workflow has been
+  updated locally to preview both phases on relevant pushes to `master`.
+  The application workflow has been updated locally to run for pull requests
+  targeting `master` and pushes to `master`; these triggers have not been
+  verified in GitHub Actions yet.
 - The application was deployed to `dev`; the health check and user sign-in
   succeeded.
 - The application uses the same forwarded-header configuration as
@@ -76,6 +78,8 @@ Status: Dev deployed; functional validation in progress.
 - The local application workflow change deploys PR merge commits from this
   repository to `dev`, rejects fork PRs and deploys `master` pushes to `staging`.
   The dev slot is shared; these triggers have not yet been verified in GitHub Actions.
+- Relevant pushes to `master` are locally configured to preview both infrastructure
+  phases without applying; the automatic preview has not yet been verified in GitHub.
 
 ## Validation checks
 

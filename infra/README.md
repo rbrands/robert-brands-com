@@ -1,8 +1,10 @@
 # Parallel Linux deployment
 
 These resources are separate from the existing Windows site. The infrastructure
-workflow is manual; the application workflow is manual or runs for pushes to
-`master` and pull requests targeting `master`. Neither swaps slots, changes DNS, modifies Cosmos accounts,
+workflow runs a preview for pushes to `master` that change `infra/` or the
+infrastructure workflow itself, and applies changes only when started manually.
+The application workflow is manual or runs for pushes to `master` and pull
+requests targeting `master`. Neither swaps slots, changes DNS, modifies Cosmos accounts,
 or deploys the old site. The existing Windows workflows **still deploy on matching
 pushes** to `master` and `releases/*`; use a separate branch until integration
 is deliberately approved.
@@ -92,8 +94,16 @@ non-confidential deployment parameters, not runtime secrets. `-Bicep` writes
 ignored `infra/main.local.bicepparam`. The committed `main.bicepparam` is a
 placeholder-only example. Neither contains a Cosmos key or raw vault secret.
 
+On a matching push to `master`, **Linux infrastructure** runs validation and
+what-if for both `app` and `roles`, without applying changes. Each phase previews
+the current Azure state independently; the roles preview requires the app and
+slot identities to exist already. Review both job logs. Automatic and manual
+infrastructure runs share a concurrency group; GitHub replaces an existing
+pending run when a new run enters the group.
+
 Run **Linux infrastructure** in two phases, selecting the trusted feature
-branch for each run:
+branch for each run. Applying remains a separate manual run; it repeats
+validation and what-if rather than applying a saved preview:
 
 1. Select `phase=app`, `apply=false`; review the app and slot changes. Only
    after approval run `phase=app`, `apply=true`. This creates the apps and their
