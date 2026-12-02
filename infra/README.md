@@ -100,6 +100,13 @@ branch for each run:
    preview, run `phase=roles`, `apply=true`. The app and slots are not ready
    for use until these role assignments propagate.
 
+The **Report and verify role assignments** step lists each app identity, role,
+and scope without reading secret values. In preview it reports assignments that
+are present or missing; missing assignments are expected before the first
+apply. After apply it retries briefly for propagation and fails if any
+assignment is still missing or cannot be read. This verifies role assignments,
+not actual Key Vault or Cosmos data access.
+
 Each phase uses a resource-group deployment, repeats validation and what-if
 before applying, and rejects deletes, unexpected changes, unsupported or
 unresolved results. During the roles phase only, `Ignore` is allowed for the
@@ -107,7 +114,9 @@ exact owned app and slot resource IDs, which that phase does not deploy; all
 other ignored resources are rejected. Azure what-if limitations can therefore
 still block an apply. Workflow logs include resource IDs and property paths but
 not values. Independently inspect the full preview through a secure authorized
-channel and confirm all subscription IDs, scopes and expected changes.
+channel and confirm all subscription IDs, scopes and expected changes. The
+deployment identity also needs role-assignment read permissions at the listed
+secret and Cosmos scopes for the verification step.
 
 The workflow definition and its dispatch inputs must be available on the
 default branch; updating that branch can trigger the existing Windows workflow.

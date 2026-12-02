@@ -10,6 +10,7 @@ from unittest.mock import mock_open, patch
 import preflight
 
 verify = runpy.run_path(os.path.join(os.path.dirname(__file__), "verify-whatif.py"))["verify"]
+role_checks = runpy.run_path(os.path.join(os.path.dirname(__file__), "verify-role-assignments.py"))
 
 CONFIG = {
     "location": "westus",
@@ -209,6 +210,94 @@ class SafetyTests(unittest.TestCase):
         for partition in ({}, {"paths": ["/partitionKey", "/other"]}, {"paths": ["/partitionKey"], "kind": "MultiHash"}):
             with self.subTest(partition=partition), self.assertRaises(RuntimeError):
                 preflight.check_container_partition_key({"resource": {"partitionKey": partition}})
+
+    def test_role_report_checks_each_identity_role_and_scope(self):
+        expected = role_checks["expected_assignments"](CONFIG, "new-sub", PRINCIPALS)
+        assignments = {}
+        for _, principal, _, role, scope, url in expected:
+            assignments.setdefault(url, []).append({"properties": {
+                "principalId": principal, "roleDefinitionId": role, "scope": scope,
+            }})
+        output = io.StringIO()
+        with patch.dict(role_checks["verify"].__globals__, {"read_assignments": assignments.__getitem__}), \
+                contextlib.redirect_stdout(output):
+            role_checks["verify"](CONFIG, "new-sub", PRINCIPALS, True, attempts=1)
+        self.assertEqual(output.getvalue().count("PRESENT |"), 9)
+        for label in ("production", "dev", "staging"):
+            self.assertIn(f"| {label} |", output.getvalue())
+        self.assertIn("Verified all 9 expected role assignments.", output.getvalue())
+
+        optional = {**CONFIG, "useAzureAdClientSecret": True}
+        self.assertEqual(len(role_checks["expected_assignments"](optional, "new-sub", PRINCIPALS)), 12)
+
+    def test_missing_or_conditional_role_is_not_reported_as_verified(self):
+        expected = role_checks["expected_assignments"](CONFIG, "new-sub", PRINCIPALS)
+        assignments = {}
+        for index, (_, principal, _, role, scope, url) in enumerate(expected):
+            properties = {"principalId": principal, "roleDefinitionId": role, "scope": scope}
+            if index == 0:
+                properties["condition"] = "restricted"
+            assignments.setdefault(url, []).append({"properties": properties})
+        output = io.StringIO()
+        with patch.dict(role_checks["verify"].__globals__, {"read_assignments": assignments.__getitem__}), \
+                contextlib.redirect_stdout(output):
+            role_checks["verify"](CONFIG, "new-sub", PRINCIPALS, False)
+            with self.assertRaisesRegex(RuntimeError, "1 expected role assignment"):
+                role_checks["verify"](CONFIG, "new-sub", PRINCIPALS, True, attempts=1)
+        self.assertIn("MISSING | production", output.getvalue())
+        self.assertIn("Preview: 1 assignment(s) are not present yet", output.getvalue())
+
+    def test_role_match_rejects_wrong_principal_role_or_scope(self):
+        _, principal, _, role, scope, _ = role_checks["expected_assignments"](CONFIG, "new-sub", PRINCIPALS)[0]
+        properties = {"principalId": principal, "roleDefinitionId": role, "scope": scope}
+        for field in properties:
+            with self.subTest(field=field):
+                assignment = {"properties": {**properties, field: "wrong"}}
+                self.assertFalse(role_checks["matches"]([assignment], principal, role, scope))
+        self.assertTrue(role_checks["matches"]([{"properties": properties}], principal, role, scope))
+
+    def test_role_verification_retries_until_assignments_are_visible(self):
+        expected = role_checks["expected_assignments"](CONFIG, "new-sub", PRINCIPALS)
+        assignments = {}
+        for _, principal, _, role, scope, url in expected:
+            assignments.setdefault(url, []).append({"properties": {
+                "principalId": principal, "roleDefinitionId": role, "scope": scope,
+            }})
+        calls = []
+        def read(url):
+            calls.append(url)
+            return [] if len(calls) <= len(assignments) else assignments[url]
+        sleeps = []
+        output = io.StringIO()
+        with patch.dict(role_checks["verify"].__globals__,
+                        {"read_assignments": read, "time": SimpleNamespace(sleep=sleeps.append)}), \
+                contextlib.redirect_stdout(output):
+            role_checks["verify"](CONFIG, "new-sub", PRINCIPALS, True, attempts=2, delay=1)
+        self.assertEqual(sleeps, [1])
+        self.assertIn("retrying", output.getvalue())
+        self.assertEqual(output.getvalue().count("PRESENT |"), 9)
+
+    def test_role_read_paginates_and_rejects_untrusted_continuations(self):
+        first = "https://management.azure.com/first"
+        second = "https://management.azure.com/second"
+        pages = {first: {"value": [{"id": "first"}], "nextLink": second},
+                 second: {"value": [{"id": "second"}]}}
+        def fake_az(*args):
+            return pages[args[-1]]
+        with patch.dict(role_checks["read_assignments"].__globals__, {"az": fake_az}):
+            self.assertEqual(len(role_checks["read_assignments"](first)), 2)
+            pages[first]["nextLink"] = "https://example.com/next"
+            with self.assertRaises(ValueError):
+                role_checks["read_assignments"](first)
+            pages[first] = {"value": "invalid"}
+            with self.assertRaisesRegex(ValueError, "Invalid Azure role assignment response"):
+                role_checks["read_assignments"](first)
+
+    def test_whatif_reports_unchanged_resources(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            verify(CONFIG, "new-sub", {"changes": [change(APP, "NoChange")]}, "app")
+        self.assertIn(f"nochange: {APP}", output.getvalue())
 
 
 if __name__ == "__main__":

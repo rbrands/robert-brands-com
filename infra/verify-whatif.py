@@ -38,6 +38,7 @@ def verify(config, subscription, result, phase, principal_ids=None):
     for change in changes:
         kind = change["changeType"].lower()
         if kind == "nochange":
+            print(f"nochange: {change['resourceId'].lower()}")
             continue
         resource = change["resourceId"].lower()
         if phase == "roles" and kind == "ignore" and resource in allowed_sites:

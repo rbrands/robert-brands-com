@@ -63,6 +63,11 @@ jobs:
           set -euo pipefail
           RESOURCE_GROUP=$(python3 -c 'import json,os; print(json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"])["appResourceGroupName"])')
           az deployment group create --subscription "$AZURE_SUBSCRIPTION_ID" --resource-group "$RESOURCE_GROUP" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --output none
+      - name: Report and verify role assignments
+        if: ${{ inputs.phase == 'roles' }}
+        env:
+          REQUIRE_ASSIGNMENTS: ${{ inputs.apply }}
+        run: python3 infra/verify-role-assignments.py
       - name: Remove generated files
         if: always()
         run: rm -f infra/main.ci.parameters.json infra/main.json infra/whatif.local.json
