@@ -14,6 +14,7 @@ param azureAdInstance string
 param azureAdCallbackPath string
 param recaptchaSiteKey string
 param useAzureAdClientSecret bool
+param tags object
 
 var settings = [
   { name: 'SiteDB__EndPointUrl', value: cosmosEndpoint }
@@ -49,7 +50,7 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
   name: appName
   location: location
   kind: 'app,linux'
-  tags: { 'managed-by': 'robert-brands-linux-bicep' }
+  tags: tags
   identity: { type: 'SystemAssigned' }
   properties: {
     serverFarmId: planId
@@ -62,7 +63,7 @@ resource slots 'Microsoft.Web/sites/slots@2023-12-01' = [for slot in ['dev', 'st
   name: slot
   location: location
   kind: 'app,linux'
-  tags: { 'managed-by': 'robert-brands-linux-bicep' }
+  tags: union(tags, { environment: slot })
   identity: { type: 'SystemAssigned' }
   properties: {
     serverFarmId: planId

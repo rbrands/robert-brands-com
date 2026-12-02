@@ -1,6 +1,12 @@
 targetScope = 'subscription'
 
 param location string
+param tags object = {
+  environment: 'prod'
+  'managed-by': 'robert-brands-linux-bicep'
+  project: 'robert-brands-com'
+  tier: 'application'
+}
 param centralResourceGroupName string
 param appResourceGroupName string
 param appName string
@@ -53,6 +59,7 @@ module app 'modules/app-service.bicep' = {
     azureAdCallbackPath: azureAdCallbackPath
     recaptchaSiteKey: recaptchaSiteKey
     useAzureAdClientSecret: useAzureAdClientSecret
+    tags: union(tags, { 'managed-by': 'robert-brands-linux-bicep' })
   }
 }
 

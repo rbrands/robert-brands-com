@@ -6,6 +6,13 @@ deploy the old site. The existing Windows workflows **still deploy on matching
 pushes** to `master` and `releases/*`; use a separate branch until integration
 is deliberately approved.
 
+The web app and its slots receive the deployment tags defined in `main.bicep`:
+`project=robert-brands-com`, `tier=application`, and `environment=prod` for the
+production app. The `dev` and `staging` slots override `environment` with their
+slot names. The ownership tag `managed-by=robert-brands-linux-bicep` is enforced
+even when custom tags are supplied, because deployment safety checks require it.
+Existing shared resources and the app resource group are not tagged.
+
 ## Prerequisites
 
 - Create the app-specific resource group before deployment. The existing shared
