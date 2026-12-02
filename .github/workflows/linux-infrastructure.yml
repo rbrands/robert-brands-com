@@ -45,7 +45,7 @@ jobs:
           set -euo pipefail
           LOCATION=$(python3 -c 'import json,os; print(json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"])["location"])')
           az deployment sub validate --subscription "$AZURE_SUBSCRIPTION_ID" --location "$LOCATION" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --output none
-          az deployment sub what-if --subscription "$AZURE_SUBSCRIPTION_ID" --location "$LOCATION" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --result-format FullResourcePayloads --output json > infra/whatif.local.json
+          az deployment sub what-if --subscription "$AZURE_SUBSCRIPTION_ID" --location "$LOCATION" --template-file infra/main.bicep --parameters @infra/main.ci.parameters.json --result-format FullResourcePayloads --no-pretty-print --output json > infra/whatif.local.json
           python3 infra/verify-whatif.py infra/whatif.local.json
       - name: Apply infrastructure
         if: ${{ inputs.apply }}
