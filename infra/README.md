@@ -12,6 +12,10 @@ production app. The `dev` and `staging` slots override `environment` with their
 slot names. The ownership tag `managed-by=robert-brands-linux-bicep` is enforced
 even when custom tags are supplied, because deployment safety checks require it.
 Existing shared resources and the app resource group are not tagged.
+Session affinity is disabled for the app and both slots.
+Like training-architect, the app accepts forwarded scheme and host headers from
+any proxy (one hop), but does not use forwarded client-IP headers. Restrict
+origin access to trusted proxies when placing another proxy in front of it.
 
 ## Prerequisites
 

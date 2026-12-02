@@ -55,6 +55,7 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
   properties: {
     serverFarmId: planId
     httpsOnly: true
+    clientAffinityEnabled: false
     siteConfig: union(config, { appSettings: productionSettings })
   }
 }
@@ -68,6 +69,7 @@ resource slots 'Microsoft.Web/sites/slots@2023-12-01' = [for slot in ['dev', 'st
   properties: {
     serverFarmId: planId
     httpsOnly: true
+    clientAffinityEnabled: false
     siteConfig: union(config, { appSettings: slotSettings })
   }
 }]

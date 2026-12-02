@@ -1,17 +1,21 @@
 using System.Net;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using robert_brands_com.Models;
@@ -56,7 +60,7 @@ public sealed class ModernizationTests
 
     [Theory]
     [InlineData("Debug", true, "127.0.0.1", "https", "https")]
-    [InlineData("Debug", true, "203.0.113.1", "https", "http")]
+    [InlineData("Debug", true, "203.0.113.1", "https", "https")]
     [InlineData("Debug", true, "127.0.0.1", null, "http")]
     [InlineData("Information", false, "127.0.0.1", "https", "https")]
     public async Task SignInProxyDiagnosticsAreOptInAndDoNotLogRequestSecrets(
@@ -66,13 +70,9 @@ public sealed class ModernizationTests
         rootFactory.Overrides["Logging:LogLevel:Microsoft.AspNetCore.HttpOverrides"] = level;
         using var logs = new DiagnosticLogProvider();
         using var factory = rootFactory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureLogging(logging => logging.AddProvider(logs));
-            builder.ConfigureServices(services => services.Configure<ForwardedHeadersOptions>(options =>
-                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto));
-        });
+            builder.ConfigureLogging(logging => logging.AddProvider(logs)));
         using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
-        Assert.Equal(ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        Assert.Equal(ForwardedHeaders.XForwardedHost | ForwardedHeaders.XForwardedProto,
             factory.Services.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value.ForwardedHeaders);
         await factory.Server.SendAsync(context =>
         {
@@ -101,6 +101,35 @@ public sealed class ModernizationTests
         {
             Assert.Empty(logs.Messages);
         }
+    }
+
+    [Fact]
+    public async Task SignInRedirectUsesForwardedHttpsAndHost()
+    {
+        using var rootFactory = new AppFactory();
+        using var factory = rootFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+                    options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(
+                        new OpenIdConnectConfiguration { AuthorizationEndpoint = "https://identity.example/authorize" }))));
+        using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+        var response = await factory.Server.SendAsync(context =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.1");
+            context.Request.Method = "GET";
+            context.Request.Scheme = "http";
+            context.Request.Host = new HostString("internal.example");
+            context.Request.Path = "/MicrosoftIdentity/Account/SignIn/OpenIdConnect";
+            context.Request.Headers["X-Forwarded-Proto"] = "https";
+            context.Request.Headers["X-Forwarded-Host"] = "public.example";
+            context.Request.Headers["X-Forwarded-For"] = "198.51.100.1";
+        });
+
+        Assert.Equal(StatusCodes.Status302Found, response.Response.StatusCode);
+        var redirect = new Uri(response.Response.Headers.Location.ToString());
+        var query = QueryHelpers.ParseQuery(redirect.Query);
+        Assert.Equal("https://public.example/signin-oidc", query["redirect_uri"].ToString());
+        Assert.Equal(IPAddress.Parse("203.0.113.1"), response.Connection.RemoteIpAddress);
     }
 
     [Fact]

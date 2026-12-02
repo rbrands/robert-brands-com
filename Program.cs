@@ -76,19 +76,13 @@ builder.Services.AddSingleton(provider =>
 builder.Services.AddSingleton(typeof(ICosmosDBRepository<>), typeof(CosmosDBRepository<>));
 builder.Services.AddSingleton<IActivityLog, ActivityLogDBRepository>();
 
-if (!string.IsNullOrEmpty(builder.Configuration["WEBSITE_INSTANCE_ID"]))
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    builder.Services.Configure<ForwardedHeadersOptions>(options =>
-    {
-        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        // App Service terminates TLS on private proxies, including IPv4-mapped IPv6 addresses.
-        foreach (var network in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
-            "::ffff:10.0.0.0/104", "::ffff:172.16.0.0/108", "::ffff:192.168.0.0/112" })
-        {
-            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
-        }
-    });
-}
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 var app = builder.Build();
 if (string.IsNullOrWhiteSpace(insightsConnectionString))
