@@ -1,12 +1,16 @@
 using System.Net;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -48,6 +52,55 @@ public sealed class ModernizationTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
         Assert.Equal(0, ((MemoryActivityLog)factory.Services.GetRequiredService<IActivityLog>()).Writes);
+    }
+
+    [Theory]
+    [InlineData("Debug", true, "127.0.0.1", "https", "https")]
+    [InlineData("Debug", true, "203.0.113.1", "https", "http")]
+    [InlineData("Debug", true, "127.0.0.1", null, "http")]
+    [InlineData("Information", false, "127.0.0.1", "https", "https")]
+    public async Task SignInProxyDiagnosticsAreOptInAndDoNotLogRequestSecrets(
+        string level, bool enabled, string peer, string proto, string processedScheme)
+    {
+        using var rootFactory = new AppFactory();
+        rootFactory.Overrides["Logging:LogLevel:Microsoft.AspNetCore.HttpOverrides"] = level;
+        using var logs = new DiagnosticLogProvider();
+        using var factory = rootFactory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureLogging(logging => logging.AddProvider(logs));
+            builder.ConfigureServices(services => services.Configure<ForwardedHeadersOptions>(options =>
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto));
+        });
+        using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+        Assert.Equal(ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+            factory.Services.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value.ForwardedHeaders);
+        await factory.Server.SendAsync(context =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse(peer);
+            context.Request.Method = "GET";
+            context.Request.Scheme = "http";
+            context.Request.Host = new HostString("localhost");
+            context.Request.Path = "/MicrosoftIdentity/Account/SignIn/Test";
+            context.Request.QueryString = new QueryString("?state=private-state");
+            if (proto != null)
+                context.Request.Headers["X-Forwarded-Proto"] = proto;
+            context.Request.Headers.Authorization = "Bearer private-token";
+        });
+
+        if (enabled)
+        {
+            var message = Assert.Single(logs.Messages);
+            Assert.Contains($"peer={peer}", message);
+            Assert.Contains("original scheme=http", message);
+            Assert.Contains($"X-Forwarded-Proto={proto ?? "missing"}", message);
+            Assert.Contains($"processed scheme={processedScheme}", message);
+            Assert.DoesNotContain("private-token", message);
+            Assert.DoesNotContain("private-state", message);
+        }
+        else
+        {
+            Assert.Empty(logs.Messages);
+        }
     }
 
     [Fact]
@@ -285,6 +338,25 @@ public sealed class ModernizationTests
     }
 
     private sealed class ProbeException : Exception { }
+
+    private sealed class DiagnosticLogProvider : ILoggerProvider
+    {
+        public List<string> Messages { get; } = new();
+        public ILogger CreateLogger(string categoryName) => new DiagnosticLogger(this, categoryName);
+        public void Dispose() { }
+
+        private sealed class DiagnosticLogger(DiagnosticLogProvider provider, string category) : ILogger
+        {
+            public IDisposable BeginScope<TState>(TState state) => null;
+            public bool IsEnabled(LogLevel logLevel) => true;
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception,
+                Func<TState, Exception, string> formatter)
+            {
+                if (category == "Microsoft.AspNetCore.HttpOverrides.Diagnostics")
+                    provider.Messages.Add(formatter(state, exception));
+            }
+        }
+    }
 
     private sealed class ProbeCosmosClient : CosmosClient
     {

@@ -95,6 +95,36 @@ if (string.IsNullOrWhiteSpace(insightsConnectionString))
 {
     app.Logger.LogWarning("Application Insights is disabled: no connection string is configured.");
 }
+var proxyDiagnostics = app.Services.GetRequiredService<ILoggerFactory>()
+    .CreateLogger("Microsoft.AspNetCore.HttpOverrides.Diagnostics");
+if (proxyDiagnostics.IsEnabled(LogLevel.Debug))
+{
+    app.Use(async (context, next) =>
+    {
+        if (!context.Request.Path.StartsWithSegments("/MicrosoftIdentity/Account/SignIn"))
+        {
+            await next(context);
+            return;
+        }
+
+        var peer = context.Connection.RemoteIpAddress;
+        var originalScheme = context.Request.Scheme;
+        var proto = context.Request.Headers["X-Forwarded-Proto"].ToString();
+        var forwardedProto = string.IsNullOrEmpty(proto) ? "missing" :
+            string.Equals(proto, "https", StringComparison.OrdinalIgnoreCase) ? "https" :
+            string.Equals(proto, "http", StringComparison.OrdinalIgnoreCase) ? "http" : "other";
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            proxyDiagnostics.LogDebug(
+                "Sign-in proxy diagnostics: peer={Peer}, original scheme={OriginalScheme}, X-Forwarded-Proto={ForwardedProto}, processed scheme={ProcessedScheme}",
+                peer, originalScheme, forwardedProto, context.Request.Scheme);
+        }
+    });
+}
 app.UseForwardedHeaders();
 if (app.Environment.IsDevelopment())
 {

@@ -130,6 +130,10 @@ resolution, telemetry, real authentication callbacks and permitted Cosmos reads.
 The deployment log shows the commit and package hash, verified app, slot, plan,
 runtime, app URL, deployment progress, and each health-check status. A successful
 health check confirms only that the endpoint responded at that moment.
+For temporary sign-in proxy diagnostics, set the slot app setting
+`Logging__LogLevel__Microsoft.AspNetCore.HttpOverrides` to `Debug`. The
+`Sign-in proxy diagnostics` log records the immediate peer IP and forwarded
+scheme, but no credentials or query values. Remove the setting after diagnosis.
 Only perform data writes when expressly approved. No cloud deployment is
 performed by committing these files.
 
