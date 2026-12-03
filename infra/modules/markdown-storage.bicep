@@ -31,3 +31,8 @@ resource images 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-
   name: 'images'
   properties: { publicAccess: 'Blob' }
 }
+resource downloads 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (containerName != 'downloads') {
+  parent: service
+  name: 'downloads'
+  properties: { publicAccess: 'Blob' }
+}

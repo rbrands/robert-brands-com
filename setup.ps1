@@ -73,8 +73,8 @@ if ($required -contains 'MarkdownStorageAccountName' -and [string]$config.Markdo
 if ($required -contains 'MarkdownStorageContainerName' -and
     ([string]$config.MarkdownStorageContainerName -cnotmatch '^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])$' -or
      [string]$config.MarkdownStorageContainerName -match '--' -or
-     [string]$config.MarkdownStorageContainerName -ceq 'images')) {
-    throw 'MarkdownStorageContainerName must be a valid lowercase Azure container name other than images.'
+     [string]$config.MarkdownStorageContainerName -cin @('images', 'downloads'))) {
+    throw 'MarkdownStorageContainerName must be a valid lowercase Azure container name other than images or downloads.'
 }
 
 if ($Bicep -or $GitHub) {

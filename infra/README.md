@@ -45,10 +45,10 @@ origin access to trusted proxies when placing another proxy in front of it.
   Allow for identity and role propagation. Developers using identity locally
   need their own Cosmos data role.
 - Supply a globally unique `MarkdownStorageAccountName` and a valid
-  `MarkdownStorageContainerName` other than `images`. The deployment creates a
+  `MarkdownStorageContainerName` other than `images` or `downloads`. The deployment creates a
   StorageV2 account in the app resource group with HTTPS, TLS 1.2 and no
   shared-key access. The Markdown container is private; the separate `images`
-  container permits anonymous blob reads but not listing. All slots share the Markdown
+  and `downloads` containers permit anonymous blob reads but not listing. All slots share the Markdown
   container. Each managed identity receives Storage Blob Data Reader scoped to
   the container in the roles phase. Local developers need their own reader role;
   trusted content authors need separate write access through Entra ID. Raw HTML
@@ -58,8 +58,8 @@ origin access to trusted proxies when placing another proxy in front of it.
 - Before enabling account-level anonymous access, inspect **all existing
   containers**: any already configured for public access can become reachable,
   even though the Markdown container remains private. Azure Policy may block
-  anonymous access. Verify a known image is accessible anonymously and the
-  Markdown container is not after deployment.
+  anonymous access. Verify a known image and download are accessible anonymously
+  and the Markdown container is not after deployment.
 - Configure GitHub Actions OIDC federation for the explicit repository and
   trusted branch/ref, with rights in both subscriptions; no publish profile or
   client secret is used for deployment. Restrict who can run these workflows and

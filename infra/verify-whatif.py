@@ -33,9 +33,10 @@ def verify(config, subscription, result, phase, principal_ids=None):
     blob_service = storage + "/blobservices/default"
     container = blob_service + "/containers/" + config["markdownStorageContainerName"].lower()
     images = blob_service + "/containers/images"
-    if container == images:
-        raise ValueError("Markdown and images containers must be distinct")
-    storage_resources = {storage, blob_service, container, images}
+    downloads = blob_service + "/containers/downloads"
+    if container in {images, downloads}:
+        raise ValueError("Markdown and public containers must be distinct")
+    storage_resources = {storage, blob_service, container, images, downloads}
     secret_names = {"robert-brands-recaptcha-secret", "robert-brands-tinymce-api-key"}
     if config["useAzureAdClientSecret"]:
         secret_names.add("robert-brands-azuread-client-secret")
