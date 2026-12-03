@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-application-${{ github.event_name == 'pull_request' && 'dev' || github.event_name == 'push' && 'staging' || inputs.target }}
+  group: ${{ (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.target == 'dev')) && 'linux-application-dev' || 'linux-application-release' }}
   cancel-in-progress: false
 
 jobs:

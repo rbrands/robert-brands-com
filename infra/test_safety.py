@@ -11,6 +11,7 @@ import preflight
 
 verify = runpy.run_path(os.path.join(os.path.dirname(__file__), "verify-whatif.py"))["verify"]
 role_checks = runpy.run_path(os.path.join(os.path.dirname(__file__), "verify-role-assignments.py"))
+swap_checks = runpy.run_path(os.path.join(os.path.dirname(__file__), "verify-swap-targets.py"))
 
 CONFIG = {
     "location": "westus",
@@ -243,6 +244,44 @@ class SafetyTests(unittest.TestCase):
                 self.assertIn(expected, errors.getvalue())
                 self.assertNotIn("not logged", errors.getvalue())
                 github_output.assert_not_called()
+
+    def test_swap_verifies_both_owned_linux_targets(self):
+        def fake_az(*args):
+            if args[:3] == ("appservice", "plan", "show"):
+                return {"id": "plan-id", "reserved": True}
+            target = "staging" if "--slot" in args else "production"
+            if args[:3] == ("webapp", "config", "show"):
+                return {"linuxFxVersion": "DOTNETCORE|10.0"}
+            return {"id": APP + ("/slots/staging" if target == "staging" else ""),
+                    "tags": {"managed-by": "robert-brands-linux-bicep"}, "kind": "app,linux",
+                    "appServicePlanId": "plan-id", "defaultHostName": target + ".azurewebsites.net"}
+
+        verify_swap = swap_checks["verify"]
+        with patch.dict(verify_swap.__globals__, {"az": fake_az}):
+            app, group, urls = verify_swap(CONFIG, "new-sub")
+        self.assertEqual((app, group), ("new-app", "app-rg"))
+        self.assertEqual(urls, {"production": "https://production.azurewebsites.net/health",
+                                "staging": "https://staging.azurewebsites.net/health"})
+
+        for field, value in (("id", APP), ("tags", {}), ("appServicePlanId", "other-plan"),
+                             ("defaultHostName", "invalid\nhost")):
+            def invalid_staging(*args):
+                result = fake_az(*args)
+                if args[:2] == ("webapp", "show") and "--slot" in args:
+                    result[field] = value
+                return result
+            with self.subTest(field=field), patch.dict(verify_swap.__globals__, {"az": invalid_staging}), \
+                    self.assertRaises((ValueError, RuntimeError)):
+                verify_swap(CONFIG, "new-sub")
+
+        def invalid_production_runtime(*args):
+            result = fake_az(*args)
+            if args[:3] == ("webapp", "config", "show") and "--slot" not in args:
+                result["linuxFxVersion"] = "DOTNETCORE|8.0"
+            return result
+        with patch.dict(verify_swap.__globals__, {"az": invalid_production_runtime}), \
+                self.assertRaises(RuntimeError):
+            verify_swap(CONFIG, "new-sub")
 
     def test_partition_key_metadata_shapes_and_hierarchical_rejection(self):
         preflight.check_container_partition_key({"resource": {"partitionKey": {"paths": ["/partitionKey"], "kind": "Hash"}}})

@@ -4,8 +4,9 @@ These resources are separate from the existing Windows site. The infrastructure
 workflow runs a preview for pushes to `master` that change `infra/` or the
 infrastructure workflow itself, and applies changes only when started manually.
 The application workflow is manual or runs for pushes to `master` and pull
-requests targeting `master`. Neither swaps slots, changes DNS, modifies Cosmos accounts,
-or deploys the old site. The existing Windows workflows **still deploy on matching
+requests targeting `master`. A separate workflow swaps staging and production
+only when started manually. These workflows do not change DNS, modify Cosmos accounts,
+or deploy the old site. The existing Windows workflows **still deploy on matching
 pushes** to `master` and `releases/*`; use a separate branch until integration
 is deliberately approved.
 
@@ -160,12 +161,14 @@ updates and reopened pull requests run again. Manual dev deployments use the
 same approval. Only pull requests from branches in this repository can deploy:
 fork pull requests fail with an explicit message. All PRs share the same dev
 slot, and deployments to that slot cannot run at the same time as manual dev deployments.
-GitHub replaces an existing pending run when another run enters the same
-concurrency group; the slot is not isolated per PR. Pushes to `master`
-automatically deploy that commit to `staging`, sharing a concurrency group
-with manual staging deployments. Manual staging and production deployments
-still need an OIDC credential for their selected branch.
-There is no automatic production deployment or slot swap.
+The slot is not isolated per PR. Pushes to `master` automatically deploy that
+commit to `staging`. Staging and production deployments and manual swaps share
+one concurrency group; GitHub replaces an existing pending run when another run
+enters the same group. Manual staging, production and swap runs need an OIDC
+credential for their selected branch.
+There is no automatic production deployment or slot swap. See the
+[swap instructions](../README.md#swap-staging-to-production) for health checks,
+rollback considerations and manual execution.
 The deployment log shows the commit and package hash, verified app, slot, plan,
 runtime, app URL, deployment progress, and each health-check status. A successful
 health check confirms only that the endpoint responded at that moment.

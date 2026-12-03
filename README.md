@@ -149,7 +149,29 @@ The GitHub `dev` environment is a workflow approval gate, not a separate Azure
 slot. Its reviewer and the matching Azure credential must be configured before
 enabling the workflow; see [OIDC setup](#3-trust-the-github-workflow-with-oidc).
 Infrastructure changes on `master` trigger an automatic preview; applying
-infrastructure remains manual. Production slot swaps are not automated.
+infrastructure remains manual.
+
+### Swap staging to production
+
+After testing staging, select **Actions → Swap staging to production → Run
+workflow**, choose a trusted branch and start the run. The workflow must exist
+on the default branch before it can be started manually. It uses the existing
+Linux deployment secrets and the selected branch's OIDC credential; `master`
+already has a credential. No separate GitHub environment approval is configured.
+
+The workflow verifies the Linux app and staging slot, checks staging `/health`,
+swaps staging with production, and checks production `/health`. It does not
+change DNS. A health check only verifies that the process responds, not sign-in
+or database access; test these separately. After a successful swap, the previous
+production version is in staging. Starting the same workflow again swaps the
+slots back to their then-current contents; verify staging before doing so.
+If the swap command fails or its status is unclear, check the slots in Azure
+before retrying. A failed post-swap health check does not automatically undo
+the swap.
+
+Staging deployments, production deployments and swaps share one concurrency
+group, so they cannot run simultaneously. GitHub may replace an existing
+pending run when a newer run enters that group. Dev deployments remain separate.
 
 ### Initial setup
 

@@ -60,6 +60,8 @@ Status: Dev deployed; functional validation in progress.
    account for the existing Windows workflow that runs on `master` pushes.
 6. Verify the locally configured automatic deployment from `master` to staging.
    Production should be promoted only by an explicitly initiated slot swap.
+   The manual **Swap staging to production** workflow is prepared locally; its
+   execution and live swap have not been verified.
 
 ## Constraints
 
