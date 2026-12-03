@@ -102,6 +102,22 @@ class SafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_guard([change(ROOT + "app-rg/providers/microsoft.web/sites/other", "Ignore")], "roles", PRINCIPALS)
 
+    def test_only_the_two_app_certificates_may_be_ignored(self):
+        prefix = ROOT + "app-rg/providers/microsoft.web/certificates/"
+        certificates = [prefix + f"{domain}-new-app" for domain in
+                        ("robert-brands.com", "www.robert-brands.com")]
+        for phase, principals in (("app", None), ("roles", PRINCIPALS)):
+            self.run_guard([change(cert, "Ignore") for cert in certificates], phase, principals)
+            for cert in certificates:
+                for kind in ("Create", "Modify", "Delete"):
+                    with self.subTest(phase=phase, cert=cert, kind=kind), self.assertRaises(ValueError):
+                        self.run_guard([change(cert, kind)], phase, principals)
+            for cert in (prefix + "other.example-new-app",
+                         prefix + "robert-brands.com-other-app",
+                         ROOT + "other-rg/providers/microsoft.web/certificates/robert-brands.com-new-app"):
+                with self.subTest(phase=phase, cert=cert), self.assertRaises(ValueError):
+                    self.run_guard([change(cert, "Ignore")], phase, principals)
+
     def test_role_phase_requires_owned_sites_and_distinct_system_identities(self):
         def fake_az(*args):
             if args[:3] == ("appservice", "plan", "show"):

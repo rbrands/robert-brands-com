@@ -54,6 +54,7 @@ module app 'modules/app-service.bicep' = if (phase == 'app') {
     appName: appName
     planId: plan.id
     vaultUri: vault.properties.vaultUri
+    insightsResourceId: insights.id
     insightsConnectionString: insights.properties.ConnectionString
     cosmosEndpoint: cosmosEndpoint
     cosmosDatabaseName: cosmosDatabaseName

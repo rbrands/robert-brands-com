@@ -2,6 +2,7 @@ param location string
 param appName string
 param planId string
 param vaultUri string
+param insightsResourceId string
 @secure()
 param insightsConnectionString string
 param cosmosEndpoint string
@@ -50,7 +51,7 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
   name: appName
   location: location
   kind: 'app,linux'
-  tags: tags
+  tags: union(tags, { 'hidden-link: /app-insights-resource-id': insightsResourceId })
   identity: { type: 'SystemAssigned' }
   properties: {
     serverFarmId: planId

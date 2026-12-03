@@ -35,12 +35,20 @@ def verify(config, subscription, result, phase, principal_ids=None):
     if not isinstance(changes, list):
         raise ValueError("What-if output has no changes array")
     allowed_sites = {app, app + "/slots/dev", app + "/slots/staging", app + "/config/slotconfignames"}
+    certificate_root = (root + config["appResourceGroupName"] + "/providers/Microsoft.Web/certificates/").lower()
+    ignored_certificates = {
+        certificate_root + f"{domain}-{config['appName']}".lower()
+        for domain in ("robert-brands.com", "www.robert-brands.com")
+    }
     for change in changes:
         kind = change["changeType"].lower()
         if kind == "nochange":
             print(f"nochange: {change['resourceId'].lower()}")
             continue
         resource = change["resourceId"].lower()
+        if kind == "ignore" and resource in ignored_certificates:
+            print(f"ignore existing domain certificate: {resource}")
+            continue
         if phase == "roles" and kind == "ignore" and resource in allowed_sites:
             print(f"ignore existing app resource: {resource}")
             continue

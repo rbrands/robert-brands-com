@@ -1,14 +1,10 @@
-# Parallel Linux deployment
+# Linux deployment
 
-These resources are separate from the existing Windows site. The infrastructure
-workflow runs a preview for pushes to `master` that change `infra/` or the
-infrastructure workflow itself, and applies changes only when started manually.
+The infrastructure workflow runs a preview for pushes to `master` that change
+`infra/` or the infrastructure workflow itself, and applies changes only when started manually.
 The application workflow is manual or runs for pushes to `master` and pull
 requests targeting `master`. A separate workflow swaps staging and production
-only when started manually. These workflows do not change DNS, modify Cosmos accounts,
-or deploy the old site. The existing Windows workflows **still deploy on matching
-pushes** to `master` and `releases/*`; use a separate branch until integration
-is deliberately approved.
+only when started manually. These workflows do not change DNS or modify Cosmos accounts.
 
 The web app and its slots receive the deployment tags defined in `main.bicep`:
 `project=robert-brands-com`, `tier=application`, and `environment=prod` for the
@@ -124,18 +120,27 @@ assignment is still missing or cannot be read. This verifies role assignments,
 not actual Key Vault or Cosmos data access.
 
 Each phase uses a resource-group deployment, repeats validation and what-if
-before applying, and rejects deletes, unexpected changes, unsupported or
-unresolved results. During the roles phase only, `Ignore` is allowed for the
-exact owned app and slot resource IDs, which that phase does not deploy; all
-other ignored resources are rejected. Azure what-if limitations can therefore
-still block an apply. Workflow logs include resource IDs and property paths but
-not values. Independently inspect the full preview through a secure authorized
-channel and confirm all subscription IDs, scopes and expected changes. The
-deployment identity also needs role-assignment read permissions at the listed
-secret and Cosmos scopes for the verification step.
+before applying, and rejects resource deletes, unexpected changes, unsupported
+or unresolved results. Both phases allow `Ignore` only for the two existing
+managed certificates named `robert-brands.com-<appName>` and
+`www.robert-brands.com-<appName>` in the app resource group. Certificate
+creation, modification and deletion remain blocked. During the roles phase,
+`Ignore` is also allowed for the exact owned app and slot resource IDs, which
+that phase does not deploy; other ignored resources are rejected.
+
+The app template preserves the production app's Application Insights
+`hidden-link: /app-insights-resource-id` tag. Azure what-if can report property
+changes even when the actual settings match, including properties not returned
+by the resource provider. The guard checks resource-level change types and
+scopes; it reports property changes but does not independently approve them.
+Inspect the full preview through a secure authorized channel before applying,
+especially for app settings, hostnames and bindings. Workflow logs include
+resource IDs and property paths but not values. The deployment identity also
+needs role-assignment read permissions at the listed secret and Cosmos scopes
+for the verification step.
 
 The workflow definition and its dispatch inputs must be available on the
-default branch; updating that branch can trigger the existing Windows workflow.
+default branch.
 
 After role propagation, run **Linux application** for `dev`, then `staging`, then
 `production` only after review. It builds and tests on Ubuntu, verifies the
