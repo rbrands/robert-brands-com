@@ -37,6 +37,7 @@ VAULT = ROOT + "central/providers/microsoft.keyvault/vaults/vault"
 COSMOS = "/subscriptions/old-sub/resourcegroups/old-rg/providers/microsoft.documentdb/databaseaccounts/account"
 STORAGE = ROOT + "app-rg/providers/microsoft.storage/storageaccounts/markdownstorage123"
 STORAGE_CONTAINER = STORAGE + "/blobservices/default/containers/markdown"
+IMAGES_CONTAINER = STORAGE + "/blobservices/default/containers/images"
 ID = "11111111-1111-1111-1111-111111111111"
 PRINCIPALS = [ID, "22222222-2222-2222-2222-222222222222", "33333333-3333-3333-3333-333333333333"]
 COSMOS_ROLE = COSMOS + "/sqlroleassignments/" + ID
@@ -69,7 +70,9 @@ class SafetyTests(unittest.TestCase):
     def test_allowed_resources_and_scoped_roles(self):
         changes = [change(path) for path in (APP, APP + "/slots/dev", APP + "/slots/staging", APP + "/config/slotconfignames")]
         self.run_guard(changes)
-        self.run_guard([change(STORAGE), change(STORAGE + "/blobservices/default"), change(STORAGE_CONTAINER)])
+        self.run_guard([change(STORAGE), change(STORAGE + "/blobservices/default"),
+                        change(STORAGE_CONTAINER), change(IMAGES_CONTAINER)])
+        self.run_guard([change(IMAGES_CONTAINER, "Ignore")], "roles", PRINCIPALS)
         self.run_guard([change(COSMOS_ROLE, properties=COSMOS_PROPERTIES),
                         change(VAULT_ROLE, properties=VAULT_PROPERTIES),
                         change(STORAGE_ASSIGNMENT, properties=STORAGE_PROPERTIES)], "roles", PRINCIPALS)
@@ -105,6 +108,7 @@ class SafetyTests(unittest.TestCase):
             change(STORAGE_ASSIGNMENT, properties={**STORAGE_PROPERTIES, "roleDefinitionId": "wrong"}),
             change(STORAGE_ASSIGNMENT, properties={**STORAGE_PROPERTIES, "scope": STORAGE}),
             change(STORAGE + "/providers/microsoft.authorization/roleassignments/" + ID, properties=STORAGE_PROPERTIES),
+            change(IMAGES_CONTAINER + "/providers/microsoft.authorization/roleassignments/" + ID, properties=STORAGE_PROPERTIES),
             change(APP),
         ]
         for item in invalid:
@@ -112,6 +116,8 @@ class SafetyTests(unittest.TestCase):
                 self.run_guard([item], "roles", PRINCIPALS)
         with self.assertRaises(ValueError):
             self.run_guard([change(COSMOS_ROLE, properties=COSMOS_PROPERTIES)])
+        with self.assertRaises(ValueError):
+            self.run_guard([change(IMAGES_CONTAINER, "Delete")])
         with self.assertRaises(ValueError):
             self.run_guard([], "roles", [ID, ID, ID])
         self.run_guard([change(APP, "Ignore"), change(APP + "/slots/dev", "Ignore")], "roles", PRINCIPALS)
@@ -336,6 +342,10 @@ class SafetyTests(unittest.TestCase):
             preflight.check_markdown_storage(CONFIG, "new-sub")
         with self.assertRaises(ValueError):
             preflight.check_markdown_storage({**CONFIG, "markdownStorageContainerName": "bad--name"}, "new-sub")
+        with self.assertRaises(ValueError):
+            preflight.check_markdown_storage({**CONFIG, "markdownStorageContainerName": "images"}, "new-sub")
+        with self.assertRaises(ValueError):
+            verify({**CONFIG, "markdownStorageContainerName": "images"}, "new-sub", {"changes": []}, "app")
 
     def test_role_report_checks_each_identity_role_and_scope(self):
         expected = role_checks["expected_assignments"](CONFIG, "new-sub", PRINCIPALS)

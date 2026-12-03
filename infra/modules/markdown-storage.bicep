@@ -11,7 +11,7 @@ resource account 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   sku: { name: 'Standard_LRS' }
   properties: {
     accessTier: 'Hot'
-    allowBlobPublicAccess: false
+    allowBlobPublicAccess: true
     allowSharedKeyAccess: false
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
@@ -25,4 +25,9 @@ resource container 'Microsoft.Storage/storageAccounts/blobServices/containers@20
   parent: service
   name: containerName
   properties: { publicAccess: 'None' }
+}
+resource images 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (containerName != 'images') {
+  parent: service
+  name: 'images'
+  properties: { publicAccess: 'Blob' }
 }

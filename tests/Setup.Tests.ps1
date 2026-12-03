@@ -82,6 +82,14 @@ $config = @{
         throw 'WhatIf must not write, run native tools, or reveal secrets.'
     }
 
+    Set-Content -LiteralPath $configFile -Value ($config.Replace("MarkdownStorageContainerName = 'markdown'", "MarkdownStorageContainerName = 'images'"))
+    $ErrorActionPreference = 'Continue'
+    $output = & $engine -NoProfile -File $setup -All -WhatIf 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -eq 0 -or (Test-Path $marker)) {
+        throw 'The Markdown container must not collide with the public images container.'
+    }
+
     Set-Content -LiteralPath $configFile -Value ($config.Replace("GitHubRepository = 'owner/repo'", "GitHubRepository = '__OWNER__/__REPO__'"))
     $ErrorActionPreference = 'Continue'
     $output = & $engine -NoProfile -File $setup -All 2>&1 | Out-String

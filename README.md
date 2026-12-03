@@ -80,10 +80,14 @@ The preferred `Accept-Language` value selects the base language first: for
 does not exist. Storage access failures are errors, not language fallbacks.
 Markdig's advanced extensions are enabled and blockquotes appear as cards.
 Links and image URLs use normal browser resolution; the CMS does not serve
-other blobs as assets.
+other blobs as assets. The separate `images` container allows anonymous reads
+of individual blobs, but not container listing. Reference images by their full
+URL, for example `https://<account>.blob.core.windows.net/images/photo.jpg`.
+Only publish images intended for everyone; uploading requires an appropriate
+Entra data role.
 
 Set `MarkdownStorage:Endpoint` to the account's HTTPS blob endpoint and
-`MarkdownStorage:ContainerName` to the container name. The setup script derives
+`MarkdownStorage:ContainerName` to the private container name (not `images`). The setup script derives
 both from `MarkdownStorageAccountName` and `MarkdownStorageContainerName`.
 Use `az login` and grant the local developer **Storage Blob Data Reader** on
 the container. The Azure app and slots use their own managed identities.
@@ -94,7 +98,7 @@ trusted authors must have permission to upload or modify blobs; an upload can
 execute scripts in visitors' browsers. Grant authors an appropriate separate
 write role, and use Entra authentication (for example `az storage blob upload
 --auth-mode login`). The application itself has read-only access. Account keys,
-anonymous blob access, uploads and editing through the website are not enabled.
+anonymous access to Markdown blobs, uploads and editing through the website are not enabled.
 Changing a blob affects every slot.
 
 Application Insights uses `APPLICATIONINSIGHTS_CONNECTION_STRING` or

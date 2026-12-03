@@ -76,7 +76,7 @@ def check_markdown_storage(config, subscription):
     container_name = config["markdownStorageContainerName"]
     if (not re.fullmatch(r"[a-z0-9]{3,24}", storage_name)
             or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", container_name)
-            or "--" in container_name):
+            or "--" in container_name or container_name == "images"):
         raise ValueError("Invalid Markdown storage account or container name.")
     common = ["--subscription", subscription]
     accounts = az("storage", "account", "list", "--resource-group", config["appResourceGroupName"], *common)
