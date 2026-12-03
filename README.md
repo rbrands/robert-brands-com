@@ -1,4 +1,4 @@
-![Deploy "master" to slot "dev"](https://github.com/rbrands/robert-brands-com/workflows/Deploy%20%22master%22%20to%20slot%20%22dev%22/badge.svg)
+![Linux application](https://github.com/rbrands/robert-brands-com/actions/workflows/linux-app.yml/badge.svg)
 
 # Personal CMS for robert-brands.com
 
@@ -7,7 +7,7 @@ This site is my personal website and provides a very simple CMS. I use it to sha
 - .NET 10 / ASP.NET Core with server-rendered Razor Pages
 - Authentication with Microsoft Entra ID
 - NoSQL database Azure Cosmos DB
-- Azure App Service (existing Windows deployment and parallel Linux deployment)
+- Azure App Service on Linux with deployment slots
 - Responsive Design with Bootstrap
 - GitHub Actions
 
@@ -60,7 +60,7 @@ example `SiteDB__DatabaseName`. Safe application defaults and the existing
 CosmosClient is shared through dependency injection. With no
 `SiteDB:AuthorizationKey`, it uses `DefaultAzureCredential` (local developer login
 or the Linux app/slot managed identity). An explicitly configured
-`SiteDB:AuthorizationKey` remains supported for the existing Windows deployment.
+`SiteDB:AuthorizationKey` is also supported.
 There is no fallback to a key after an identity failure. The application never
 creates databases or containers; `SiteDB:CreateIfNotExists=true` is rejected at
 startup.
@@ -82,8 +82,8 @@ category/permalink and unrelated query parameters. For example,
 Old `language` query parameters no longer trigger any translation.
 
 The stored `translationIsEnabled` and `enableTranslations` fields are retained
-only for data compatibility with the shared legacy deployment. They are not
-editable or used by the new application. Other document IDs, partition keys and
+only for compatibility with existing data. They are not
+editable or used by the application. Other document IDs, partition keys and
 Newtonsoft JSON names are unchanged.
 
 ## Validation
@@ -100,7 +100,7 @@ The focused tests use in-memory repositories and test authentication; they do no
 read User Secrets or access live Cosmos data. They cover redirects, original
 content, role restrictions, startup validation, data compatibility and awaited
 tag writes. Tests are excluded from the web project's source/publish globs and
-are run explicitly rather than added to the legacy solution publish flow.
+are run explicitly.
 The standalone setup checks require Windows. The Python safety tests verify
 read-only Cosmos partition metadata checks and the fail-closed deployment
 preview guard without contacting Azure.
@@ -109,22 +109,18 @@ preview guard without contacting Azure.
 supports App Service's internal HTTP probes. It is a process health check, not a
 Cosmos DB connectivity check. Verify real database access separately.
 
-## Parallel Linux deployment
+## Linux deployment
 
-The new Linux app and its `dev` and `staging` slots run alongside the existing
-Windows app. They reuse the central Linux App Service plan, Key Vault and
-Application Insights, and the existing Cosmos database and container in the
-old subscription. There is no data migration or change to the Cosmos account,
-database or container. Both subscriptions must be in the same Entra tenant.
+The Linux app has a production slot and `dev` and `staging` deployment slots.
+It uses the central Linux App Service plan, Key Vault and Application Insights,
+and the existing Cosmos database and container in a separate subscription.
+Both subscriptions must be in the same Entra tenant.
 
 **All instances use the same live Cosmos data.** Editing content and
 registrations affects the shared site, and public page requests write activity
 logs. Do not run write tests without explicit approval.
 
-The Linux workflows do not automatically swap slots or change DNS. The existing
-Windows workflows are unchanged and still deploy on matching pushes to `master`
-and `releases/*`. In particular, do not merge or push to those branches merely
-to enable the new workflows without considering the existing deployment.
+The Linux workflows do not automatically swap slots or change DNS.
 
 ### Application deployments
 
@@ -152,6 +148,9 @@ Infrastructure changes on `master` trigger an automatic preview; applying
 infrastructure remains manual.
 
 ### Swap staging to production
+
+Staging has been successfully swapped to production using the Azure portal.
+Domain configuration and DNS cutover are separate from the swap.
 
 After testing staging, select **Actions → Swap staging to production → Run
 workflow**, choose a trusted branch and start the run. The workflow must exist
@@ -241,7 +240,7 @@ and grant the additional permissions at the appropriate scopes:
 |---|---|
 | App resource group | Validate and create resource-group deployments, and read and deploy the app and slots. |
 | Central resource group / existing resources | Read the plan, Key Vault and Application Insights; use the existing plan; deploy the nested Key Vault role module. Create Azure RBAC role assignments at the relevant secret scopes. |
-| Existing Cosmos resource group / account in the old subscription | Read account and container metadata, create the nested resource-group deployment, and manage native Cosmos SQL role assignments on the existing account. |
+| Cosmos resource group / account in the separate subscription | Read account and container metadata, create the nested resource-group deployment, and manage native Cosmos SQL role assignments on the existing account. |
 
 These are control-plane permissions for the deployment identity. They are
 separate from the container-scoped **Cosmos data-plane** roles that Bicep
@@ -348,13 +347,13 @@ non-confidential deployment parameters, not the runtime secrets.
    and `apply=false`; review the identity-specific Key Vault and Cosmos roles.
    Only after approval run `phase=roles` with `apply=true`. Each apply repeats
    validation and what-if. The app is not ready to use until roles propagate.
-3. Allow identity and role assignments to propagate. Add the new app and slot
-   callback/logout URIs to the **existing** user-login registration without
-   removing old URIs. Check reCAPTCHA and TinyMCE domain allowlists.
-4. Run **Linux application** for `dev` and approve it, verify the result, then
-   separately deploy `staging` and `production` after review. See
-   [application deployments](#application-deployments) for automatic and
-   manual triggers.
+3. Allow identity and role assignments to propagate. Configure the app, slot
+   and custom-domain callback/logout URIs in the user-login registration.
+   Check reCAPTCHA and TinyMCE domain allowlists.
+4. Run **Linux application** for `dev` and approve it, then verify the result.
+   Deploy and test `staging` before swapping it to production. See
+   [application deployments](#application-deployments) and
+   [swap instructions](#swap-staging-to-production).
 5. `/health` confirms process health only. Separately verify Key Vault
    references, telemetry, Entra sign-in and permitted Cosmos reads. Do not
    assume a successful health check proves database connectivity.
