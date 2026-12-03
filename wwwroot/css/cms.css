@@ -1,0 +1,22 @@
+.cms-content {
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+}
+
+.cms-content blockquote {
+    padding: 1.25rem;
+    margin: 1rem 0;
+    border: 1px solid rgba(0, 0, 0, .125);
+    border-radius: .25rem;
+    background-color: #fff;
+    box-shadow: 0 .125rem .25rem rgba(0, 0, 0, .075);
+}
+
+.cms-content blockquote > :last-child {
+    margin-bottom: 0;
+}
+
+.cms-content img {
+    max-width: 100%;
+    height: auto;
+}

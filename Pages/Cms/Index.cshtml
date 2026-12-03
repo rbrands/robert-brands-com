@@ -1,0 +1,15 @@
+@page "/cms/{**path}"
+@model robert_brands_com.Pages.Cms.IndexModel
+@{
+    ViewData["Title"] = "CMS";
+    if (Model.Language != null)
+    {
+        ViewData["ContentLanguage"] = Model.Language;
+    }
+}
+@section CSS {
+    <link rel="stylesheet" href="~/css/cms.css" asp-append-version="true" />
+}
+<div class="container cms-content">
+    @Html.Raw(Model.Html)
+</div>

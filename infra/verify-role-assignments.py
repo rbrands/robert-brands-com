@@ -11,6 +11,7 @@ from preflight import az
 MANAGEMENT_URL = "https://management.azure.com"
 VAULT_ROLE = "4633458b-17de-408a-b874-0445c86b69e6"
 COSMOS_ROLE = "00000000-0000-0000-0000-000000000002"
+STORAGE_ROLE = "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1"
 
 
 def read_assignments(url):
@@ -69,6 +70,10 @@ def expected_assignments(config, subscription, principal_ids):
     vault_role = f"/subscriptions/{subscription}/providers/Microsoft.Authorization/roleDefinitions/{VAULT_ROLE}"
     cosmos_role = f"{cosmos}/sqlRoleDefinitions/{COSMOS_ROLE}"
     cosmos_scope = f"{cosmos}/dbs/{config['cosmosDatabaseName']}/colls/{config['cosmosContainerName']}"
+    storage_scope = (f"/subscriptions/{subscription}/resourceGroups/{config['appResourceGroupName']}"
+                     f"/providers/Microsoft.Storage/storageAccounts/{config['markdownStorageAccountName']}"
+                     f"/blobServices/default/containers/{config['markdownStorageContainerName']}")
+    storage_role = f"/subscriptions/{subscription}/providers/Microsoft.Authorization/roleDefinitions/{STORAGE_ROLE}"
     expectations = []
     for name, principal in zip(("production", "dev", "staging"), principals):
         for secret in secrets:
@@ -77,6 +82,8 @@ def expected_assignments(config, subscription, principal_ids):
             expectations.append((name, principal, "Key Vault Secrets User", vault_role, scope, url))
         url = f"{MANAGEMENT_URL}{cosmos}/sqlRoleAssignments?api-version=2024-05-15"
         expectations.append((name, principal, "Cosmos DB Built-in Data Contributor", cosmos_role, cosmos_scope, url))
+        url = f"{MANAGEMENT_URL}{storage_scope}/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01"
+        expectations.append((name, principal, "Storage Blob Data Reader", storage_role, storage_scope, url))
     return expectations
 
 

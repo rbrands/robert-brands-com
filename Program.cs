@@ -1,6 +1,8 @@
 using System;
 using System.Security.Claims;
 using Azure.Identity;
+using Azure.Storage.Blobs;
+using Markdig;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -75,6 +77,18 @@ builder.Services.AddSingleton(provider =>
 });
 builder.Services.AddSingleton(typeof(ICosmosDBRepository<>), typeof(CosmosDBRepository<>));
 builder.Services.AddSingleton<IActivityLog, ActivityLogDBRepository>();
+builder.Services.AddSingleton(new MarkdownPipelineBuilder().UseAdvancedExtensions().Build());
+builder.Services.AddSingleton<IMarkdownStore, BlobMarkdownStore>();
+builder.Services.AddSingleton(provider =>
+{
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    var endpoint = configuration["MarkdownStorage:Endpoint"];
+    var container = configuration["MarkdownStorage:ContainerName"];
+    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
+        string.IsNullOrWhiteSpace(container))
+        throw new InvalidOperationException("MarkdownStorage:Endpoint must be an HTTPS URL and ContainerName is required.");
+    return new BlobServiceClient(uri, new DefaultAzureCredential()).GetBlobContainerClient(container);
+});
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

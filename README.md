@@ -7,6 +7,7 @@ This site is my personal website and provides a very simple CMS. I use it to sha
 - .NET 10 / ASP.NET Core with server-rendered Razor Pages
 - Authentication with Microsoft Entra ID
 - NoSQL database Azure Cosmos DB
+- Markdown content in private Azure Blob Storage, rendered with Markdig
 - Azure App Service on Linux with deployment slots
 - Responsive Design with Bootstrap
 - GitHub Actions
@@ -25,6 +26,7 @@ graph TD;
     C --> E[Authentication Service<br>Auth]
     E --> F[Microsoft Entra ID<br>Identity]
     C --> H[Cosmos DB<br>Database]
+    C --> S[Blob Storage<br>Markdown]
     C --> K[Application Insights<br>Monitoring]
     B --> V[Key Vault<br>Linux runtime secrets]
 ```
@@ -64,6 +66,36 @@ or the Linux app/slot managed identity). An explicitly configured
 There is no fallback to a key after an identity failure. The application never
 creates databases or containers; `SiteDB:CreateIfNotExists=true` is rejected at
 startup.
+
+## Markdown pages
+
+The public route `/cms/freelancer` reads `freelancer.md` from the configured
+private Blob Storage container. Nested routes map to blob paths, so
+`/cms/training/einfuehrung` reads `training/einfuehrung.md`. Path segments
+allow letters, digits, hyphens and underscores; the URL does not include
+`.md`.
+
+The preferred `Accept-Language` value selects the base language first: for
+`en-US`, the app tries `freelancer.en.md`, then `freelancer.md` if that blob
+does not exist. Storage access failures are errors, not language fallbacks.
+Markdig's advanced extensions are enabled and blockquotes appear as cards.
+Links and image URLs use normal browser resolution; the CMS does not serve
+other blobs as assets.
+
+Set `MarkdownStorage:Endpoint` to the account's HTTPS blob endpoint and
+`MarkdownStorage:ContainerName` to the container name. The setup script derives
+both from `MarkdownStorageAccountName` and `MarkdownStorageContainerName`.
+Use `az login` and grant the local developer **Storage Blob Data Reader** on
+the container. The Azure app and slots use their own managed identities.
+Production, dev and staging share the same content.
+
+Markdown can contain raw HTML, which is rendered without sanitization. Only
+trusted authors must have permission to upload or modify blobs; an upload can
+execute scripts in visitors' browsers. Grant authors an appropriate separate
+write role, and use Entra authentication (for example `az storage blob upload
+--auth-mode login`). The application itself has read-only access. Account keys,
+anonymous blob access, uploads and editing through the website are not enabled.
+Changing a blob affects every slot.
 
 Application Insights uses `APPLICATIONINSIGHTS_CONNECTION_STRING` or
 `ApplicationInsights:ConnectionString`. Without a connection string it is

@@ -25,6 +25,8 @@ param cosmosAccountName string
 param cosmosDatabaseName string
 param cosmosContainerName string
 param cosmosEndpoint string
+param markdownStorageAccountName string
+param markdownStorageContainerName string
 param tenantId string
 param azureAdClientId string
 param azureAdDomain string
@@ -46,6 +48,17 @@ resource insights 'Microsoft.Insights/components@2020-02-02' existing = {
   scope: resourceGroup(centralResourceGroupName)
 }
 
+module markdownStorage 'modules/markdown-storage.bicep' = if (phase == 'app') {
+  name: 'markdown-storage'
+  scope: resourceGroup(appResourceGroupName)
+  params: {
+    location: location
+    accountName: markdownStorageAccountName
+    containerName: markdownStorageContainerName
+    tags: union(tags, { 'managed-by': 'robert-brands-linux-bicep' })
+  }
+}
+
 module app 'modules/app-service.bicep' = if (phase == 'app') {
   name: 'linux-site'
   scope: resourceGroup(appResourceGroupName)
@@ -59,6 +72,8 @@ module app 'modules/app-service.bicep' = if (phase == 'app') {
     cosmosEndpoint: cosmosEndpoint
     cosmosDatabaseName: cosmosDatabaseName
     cosmosContainerName: cosmosContainerName
+    markdownStorageEndpoint: 'https://${markdownStorageAccountName}.blob.${environment().suffixes.storage}'
+    markdownStorageContainerName: markdownStorageContainerName
     tenantId: tenantId
     azureAdClientId: azureAdClientId
     azureAdDomain: azureAdDomain
@@ -87,6 +102,15 @@ module vaultRoles 'modules/keyvault-rbac.bicep' = [for (principalId, i) in princ
     vaultName: keyVaultName
     principalId: principalId
     useAzureAdClientSecret: useAzureAdClientSecret
+  }
+}]
+module markdownRoles 'modules/markdown-storage-rbac.bicep' = [for (principalId, i) in principalIds: if (phase == 'roles') {
+  name: 'markdown-role-${i}'
+  scope: resourceGroup(appResourceGroupName)
+  params: {
+    accountName: markdownStorageAccountName
+    containerName: markdownStorageContainerName
+    principalId: principalId
   }
 }]
 

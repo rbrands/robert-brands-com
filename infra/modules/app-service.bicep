@@ -8,6 +8,8 @@ param insightsConnectionString string
 param cosmosEndpoint string
 param cosmosDatabaseName string
 param cosmosContainerName string
+param markdownStorageEndpoint string
+param markdownStorageContainerName string
 param tenantId string
 param azureAdClientId string
 param azureAdDomain string
@@ -22,6 +24,8 @@ var settings = [
   { name: 'SiteDB__DatabaseName', value: cosmosDatabaseName }
   { name: 'SiteDB__CollectionName', value: cosmosContainerName }
   { name: 'SiteDB__CreateIfNotExists', value: 'false' }
+  { name: 'MarkdownStorage__Endpoint', value: markdownStorageEndpoint }
+  { name: 'MarkdownStorage__ContainerName', value: markdownStorageContainerName }
   { name: 'AzureAd__Instance', value: azureAdInstance }
   { name: 'AzureAd__Domain', value: azureAdDomain }
   { name: 'AzureAd__TenantId', value: tenantId }
