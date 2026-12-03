@@ -31,7 +31,9 @@ namespace robert_brands_com.Models
         public string PlainSummary { get; set; }
         [JsonProperty(PropertyName = "articleContent"), Display(Name = "Artikel"), MaxLength(64000, ErrorMessage = "Der Text ist zu lang.")]
         public string ArticleContent { get; set; }
-        [JsonProperty(PropertyName = "translationIsEnabled"), Display(Name = "Übersetzung?")]
+        // Retained only for round trips while the legacy deployment shares this container.
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        [JsonProperty(PropertyName = "translationIsEnabled")]
         public Boolean TranslationIsEnabled { get; set; }
         [JsonProperty(PropertyName = "tags", NullValueHandling = NullValueHandling.Ignore), Display(Name = "Tags zum Artikel")]
         public string Tags { get; set; }

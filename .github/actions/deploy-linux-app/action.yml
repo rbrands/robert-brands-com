@@ -1,0 +1,55 @@
+name: Deploy Linux application
+description: Build, test and deploy the application to the selected target.
+inputs:
+  client-id:
+    description: Azure deployment identity client ID
+    required: true
+  tenant-id:
+    description: Azure tenant ID
+    required: true
+  subscription-id:
+    description: Azure subscription ID
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+    - name: Restore, build, test and publish
+      shell: bash
+      run: |
+        set -euo pipefail
+        dotnet restore tests/robert-brands-com.Tests.csproj
+        dotnet build tests/robert-brands-com.Tests.csproj --configuration Release --no-restore
+        dotnet test tests/robert-brands-com.Tests.csproj --configuration Release --no-build --no-restore
+        dotnet publish robert-brands-com.csproj --configuration Release --no-restore --output publish
+        (cd publish && zip -qr ../linux-app.zip .)
+        echo "Source commit: $GITHUB_SHA"
+        sha256sum linux-app.zip
+    - uses: azure/login@v2
+      with:
+        client-id: ${{ inputs.client-id }}
+        tenant-id: ${{ inputs.tenant-id }}
+        subscription-id: ${{ inputs.subscription-id }}
+    - name: Verify target and deploy
+      id: deploy
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 infra/deploy-app.py
+    - name: Require anonymous health HTTP 200
+      shell: bash
+      env:
+        HEALTH_URL: ${{ steps.deploy.outputs.health_url }}
+      run: |
+        set -euo pipefail
+        echo "Checking $HEALTH_URL"
+        for attempt in $(seq 1 12); do
+          status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$HEALTH_URL" || true)
+          echo "Health check attempt $attempt: HTTP ${status:-000}"
+          if [ "$status" = "200" ]; then echo "Health check passed."; exit 0; fi
+          sleep 10
+        done
+        echo 'Health check did not return 200.' >&2
+        exit 1

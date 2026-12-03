@@ -15,15 +15,13 @@ namespace robert_brands_com.Pages.Rad
     public class AusfahrtenModel : LoggedPageModel
     {
         private ICosmosDBRepository<TrackItem> repository;
-        private IFunctionSiteTools _functionSiteTools;
         public IEnumerable<TrackItem> Tracks { get; private set; }
         public TrackItem ReferencedTrack { get; private set; }
-        public AusfahrtenModel(ICosmosDBRepository<TrackItem> repositoryService, IActivityLog activityLogRepository, IFunctionSiteTools functionSiteTools) : base(activityLogRepository, "Rad")
+        public AusfahrtenModel(ICosmosDBRepository<TrackItem> repositoryService, IActivityLog activityLogRepository) : base(activityLogRepository, "Rad")
         {
             this.repository = repositoryService;
-            _functionSiteTools = functionSiteTools;
         }
-        public async Task<IActionResult> OnGetAsync(string category = null, string permalink = null, string language = null)
+        public async Task<IActionResult> OnGetAsync(string category = null, string permalink = null)
         {
             // Set defaults for meta tags
             ViewData["Title"] = "Ausfahrten";
@@ -52,13 +50,6 @@ namespace robert_brands_com.Pages.Rad
                 if (ReferencedTrack == null)
                 {
                     return new NotFoundResult();
-                }
-                ReferencedTrack.Language = "de";
-                if (!String.IsNullOrEmpty(language))
-                {
-                    ReferencedTrack.Language = language;
-                    // Don't support translation for now
-                    // ReferencedTrack.Description = await _functionSiteTools.Translate(language, ReferencedTrack.Description);
                 }
                 this.ViewData["Title"] = ReferencedTrack.Title;
                 this.ViewData["Description"] = "Die Tourbeschreibung.";

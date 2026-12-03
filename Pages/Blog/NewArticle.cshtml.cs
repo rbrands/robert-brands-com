@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using robert_brands_com.Models;
 using robert_brands_com.Repositories;
 
@@ -19,6 +20,7 @@ namespace robert_brands_com.Pages.Blog
         private ICosmosDBRepository<Article> repository;
         private ICosmosDBRepository<ArticleTag> tagRepository;
         private IConfiguration configuration;
+        private readonly ILogger<NewArticleModel> logger;
         public IEnumerable<Article> Tracks { get; private set; }
         [BindProperty]
         public string CallingPage { get; set; }
@@ -41,12 +43,13 @@ namespace robert_brands_com.Pages.Blog
         [BindProperty]
         public Article NewArticle { get; set; }
 
-        public NewArticleModel(ICosmosDBRepository<Article> repositoryService, ICosmosDBRepository<ArticleTag> tagRepository, IActivityLog activityLogRepository, IConfiguration configuration) : base(activityLogRepository, "NewArticle")
+        public NewArticleModel(ICosmosDBRepository<Article> repositoryService, ICosmosDBRepository<ArticleTag> tagRepository, IActivityLog activityLogRepository, IConfiguration configuration, ILogger<NewArticleModel> logger) : base(activityLogRepository, "NewArticle")
         {
             this.repository = repositoryService;
             this.tagRepository = tagRepository;
             this.NewArticle = new Article();
             this.configuration = configuration;
+            this.logger = logger;
         }
         public async Task<IActionResult> OnGetChangeLinkAsync(string documentid)
         {
@@ -79,10 +82,23 @@ namespace robert_brands_com.Pages.Blog
                 {
                     return new UnauthorizedResult();
                 }
+                Article existingArticle = !String.IsNullOrEmpty(NewArticle.Id)
+                    ? await repository.GetDocument(NewArticle.Id)
+                    : !String.IsNullOrEmpty(NewArticle.LogicalKey)
+                        ? await repository.GetDocumentByKey(NewArticle.LogicalKey)
+                        : null;
+                NewArticle.TranslationIsEnabled = existingArticle?.TranslationIsEnabled ?? false;
                 await this.repository.UpsertDocument(NewArticle);
                 if (!String.IsNullOrEmpty(this.NewArticle.Tags))
                 {
-                    UpdateTags(NewArticle.Tags, NewArticle.ListName);
+                    try
+                    {
+                        await UpdateTagsAsync(NewArticle.Tags, NewArticle.ListName);
+                    }
+                    catch (Exception exception)
+                    {
+                        logger.LogError(exception, "Failed to update tags for article {ArticleId}.", NewArticle.Id);
+                    }
                 }
                 await this.LogActivity($"Article in {NewArticle.ListName} posted.");
 
@@ -94,7 +110,7 @@ namespace robert_brands_com.Pages.Blog
                 return Page();
             }
         }
-        public async void UpdateTags(string tags, string listName)
+        private async Task UpdateTagsAsync(string tags, string listName)
         {
             string[] tagList = tags.Split(',');
             foreach (string tag in tagList)

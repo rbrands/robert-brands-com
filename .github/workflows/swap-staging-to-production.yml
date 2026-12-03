@@ -1,0 +1,74 @@
+name: Swap staging to production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: linux-application-release
+  cancel-in-progress: false
+
+jobs:
+  swap:
+    name: Swap staging to production
+    runs-on: ubuntu-latest
+    env:
+      LINUX_DEPLOYMENT_CONFIG: ${{ secrets.LINUX_DEPLOYMENT_CONFIG }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.LINUX_AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.LINUX_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.LINUX_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.LINUX_AZURE_SUBSCRIPTION_ID }}
+      - name: Verify Linux app and slots
+        id: targets
+        run: python3 infra/verify-swap-targets.py
+      - name: Check staging health before swap
+        shell: bash
+        env:
+          HEALTH_URL: ${{ steps.targets.outputs.staging_health_url }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$HEALTH_URL" || true)
+            echo "Staging health check attempt $attempt: HTTP ${status:-000}"
+            if [ "$status" = "200" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::Staging health check failed. Swap not started."
+          exit 1
+      - name: Swap staging to production
+        shell: bash
+        env:
+          APP_NAME: ${{ steps.targets.outputs.app_name }}
+          RESOURCE_GROUP: ${{ steps.targets.outputs.resource_group }}
+        run: |
+          set -euo pipefail
+          if ! az webapp deployment slot swap \
+            --subscription "$AZURE_SUBSCRIPTION_ID" \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$APP_NAME" \
+            --slot staging --target-slot production --only-show-errors; then
+            echo "::error::Swap failed or its status is unknown. Check the Azure slots before retrying."
+            exit 1
+          fi
+      - name: Check production health after swap
+        shell: bash
+        env:
+          HEALTH_URL: ${{ steps.targets.outputs.production_health_url }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$HEALTH_URL" || true)
+            echo "Production health check attempt $attempt: HTTP ${status:-000}"
+            if [ "$status" = "200" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::Production health check failed after swap. Check production and consider a manual swap back."
+          exit 1

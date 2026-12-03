@@ -50,10 +50,10 @@ namespace robert_brands_com.Models
         public bool ShowRegistrations { get; set; }
         [JsonProperty(PropertyName = "imageLink", NullValueHandling = NullValueHandling.Ignore), Display(Name = "URL für Titelbild", Prompt = "Link zu einem Logo-Image"), UIHint("Url")]
         public string ImageLink { get; set; }
-        [JsonProperty(PropertyName = "enableTranslations", NullValueHandling = NullValueHandling.Ignore), Display(Name = "Übersetzungen")]
+        // Retained only for round trips while the legacy deployment shares this container.
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        [JsonProperty(PropertyName = "enableTranslations", NullValueHandling = NullValueHandling.Ignore)]
         public bool EnableTranslations { get; set; }
-        [JsonIgnore]
-        public string Language { get; set; } = "de";
         [JsonProperty(PropertyName = "infos")]
         public ContentItem[] Infos { get; set; }
         [JsonProperty(PropertyName = "registrationKeys")]

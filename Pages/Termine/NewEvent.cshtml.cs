@@ -70,6 +70,7 @@ namespace robert_brands_com.Pages.Termine
                         NewEvent.Infos = existingCalendarItem.Infos;
                         NewEvent.Members = existingCalendarItem.Members;
                         NewEvent.RegistrationKeys = existingCalendarItem.RegistrationKeys;
+                        NewEvent.EnableTranslations = existingCalendarItem.EnableTranslations;
                     }
                 }
                 await _repository.UpsertDocument(NewEvent);

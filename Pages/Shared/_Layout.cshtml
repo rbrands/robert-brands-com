@@ -1,5 +1,6 @@
 ﻿@using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.ApplicationInsights.AspNetCore
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -62,7 +63,10 @@
     <link href="~/lib/open-iconic/font/css/open-iconic-foundation.css" rel="stylesheet">
     @RenderSection("CSS", required: false)
     @RenderSection("HeaderScripts", required: false)
-    @Html.Raw(JavaScriptSnippet.FullScript)
+    @if (Context.RequestServices.GetService(typeof(JavaScriptSnippet)) is JavaScriptSnippet snippet)
+    {
+        @Html.Raw(snippet.FullScript)
+    }
 </head>
 <body>
     <header>
@@ -138,7 +142,7 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - robert-brands.com - 2026-03-24 | <a asp-page="/About">Über</a> | <a asp-page="/Contact">Impressum</a>
+            &copy; 2026 - robert-brands.com - 2026-12-03 | <a asp-page="/About">Über</a> | <a asp-page="/Contact">Impressum</a>
             @if (User.Identity.IsAuthenticated && User.IsAdmin()) {
                 <text>| Admin</text>
             }

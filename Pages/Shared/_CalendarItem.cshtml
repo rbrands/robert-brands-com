@@ -37,35 +37,9 @@
                 <a asp-page="AdminRegistration" asp-route-documentid="@Model.Id" class="btn btn-sm btn-outline-secondary">
                     <span class="fi-people" title="Anmeldungen" aria-hidden="true"></span>
                 </a>
-                <a asp-page="SendMail" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary">
-                    <span class="fi-envelope-closed" title="Anmeldungen" aria-hidden="true"></span>
-                </a>
                 <a asp-page="/Termine/EditContentItem" asp-route-documentid="@Model.Id" class="btn btn-sm btn-outline-secondary">
                     Neue Info
                 </a>
-            }
-            @if (Model.EnableTranslations)
-            {
-                @if (Model.Language != "de")
-                {
-                    <a asp-route-language="" class="btn btn-sm btn-outline-secondary" rel="nofollow">Deutsch</a>
-                }
-                @if (Model.Language != "en")
-                {
-                    <a asp-route-language="en" class="btn btn-sm btn-outline-secondary" rel="nofollow">English</a>
-                }
-                @if (Model.Language != "fr")
-                {
-                    <a asp-route-language="fr" class="btn btn-sm btn-outline-secondary" rel="nofollow">Français</a>
-                }
-                @if (Model.Language != "es")
-                {
-                    <a asp-route-language="es" class="btn btn-sm btn-outline-secondary" rel="nofollow">Espagnol</a>
-                }
-                @if (Model.Language != "pt")
-                {
-                    <a asp-route-language="pt" class="btn btn-sm btn-outline-secondary" rel="nofollow">Portuguese</a>
-                }
             }
         </div>
         <div class="col">
