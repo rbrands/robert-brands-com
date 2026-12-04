@@ -81,7 +81,8 @@ does not exist. The `lang` query parameter overrides the browser language:
 `/cms/freelancer?lang=en` selects English, and regional values such as `en-US`
 use the base language. If the requested language file is missing, the default
 file is used; invalid, empty or repeated `lang` values return HTTP 400. Storage
-access failures are errors, not language fallbacks.
+access failures are errors, not language fallbacks. An unsupported preferred
+browser language uses the default file.
 Add `?raw=true` to view the original Markdown as plain text without the site
 layout, for example `/cms/freelancer?lang=en&raw=true`. Language selection and
 fallback work the same way. `raw=false` retains the HTML view; invalid, empty

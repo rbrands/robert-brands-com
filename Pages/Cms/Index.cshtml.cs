@@ -40,8 +40,7 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline) 
         string language;
         if (Request.Query.TryGetValue("lang", out var requestedLanguage))
         {
-            if (requestedLanguage.Count != 1 || !SupportedCultures.Contains(requestedLanguage[0]) ||
-                (language = BaseLanguage(requestedLanguage[0])) == null)
+            if (requestedLanguage.Count != 1 || (language = BaseLanguage(requestedLanguage[0])) == null)
                 return BadRequest("Invalid lang parameter.");
         }
         else
@@ -82,7 +81,7 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline) 
 
     private static string BaseLanguage(string value)
     {
-        if (string.IsNullOrEmpty(value))
+        if (string.IsNullOrEmpty(value) || !SupportedCultures.Contains(value))
             return null;
         try
         {

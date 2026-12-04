@@ -48,6 +48,8 @@ public sealed class CmsTests
     [Theory]
     [InlineData("en-US,en;q=0.8", "freelancer.en.md")]
     [InlineData("invalid-unknown", null)]
+    [InlineData("zz", null)]
+    [InlineData("en-XX", null)]
     [InlineData("*", null)]
     [InlineData("en;q=0", null)]
     public async Task MissingLocalizedContentFallsBackToDefault(string header, string first)
@@ -121,6 +123,7 @@ public sealed class CmsTests
     [InlineData("?lang=")]
     [InlineData("?lang=invalid-unknown")]
     [InlineData("?lang=zz")]
+    [InlineData("?lang=en-XX")]
     [InlineData("?lang=en%2F..%2Fde")]
     [InlineData("?lang=en&lang=de")]
     [InlineData("?lang=zz&raw=true")]
