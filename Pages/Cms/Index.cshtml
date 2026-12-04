@@ -1,11 +1,16 @@
 @page "/cms/{**path}"
 @model robert_brands_com.Pages.Cms.IndexModel
 @{
-    ViewData["Title"] = "CMS";
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.Title) ? "CMS" : Model.Title;
+    ViewData["Description"] = Model.Description;
+    ViewData["Image"] = Model.Image;
     if (Model.Language != null)
     {
         ViewData["ContentLanguage"] = Model.Language;
     }
+}
+@section Metatags {
+    <link rel="canonical" href="@Model.CanonicalUrl" />
 }
 @section CSS {
     <link rel="stylesheet" href="~/css/cms.css" asp-append-version="true" />

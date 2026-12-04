@@ -12,6 +12,117 @@ namespace robert_brands_com.Tests;
 
 public sealed class CmsTests
 {
+    [Theory]
+    [InlineData("/cms/training/page?lang=en", false)]
+    [InlineData("/cms/training/page?lang=en&raw=true", true)]
+    public async Task SuccessfulRequestsLogTheCmsPath(string url, bool authenticated)
+    {
+        var store = new TestMarkdownStore { Files = { ["training/page.en.md"] = "# English" } };
+        var activityLog = new RecordingActivityLog();
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+            services.RemoveAll<IActivityLog>();
+            services.AddSingleton<IActivityLog>(activityLog);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+        if (authenticated)
+            client.DefaultRequestHeaders.Add("X-Test-Role", "User");
+
+        var response = await client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var entry = Assert.Single(activityLog.Entries);
+        Assert.Equal("robertbrands", entry.Application);
+        Assert.Equal("CMS", entry.Category);
+        Assert.Equal(authenticated ? "Test user" : null, entry.User);
+        Assert.Equal("IndexModel", entry.MessageTag);
+        Assert.Equal("training/page", entry.Message);
+        Assert.Equal("CmsTests/1.0", entry.ClientInfo);
+    }
+
+    [Theory]
+    [InlineData("/cms/missing", HttpStatusCode.NotFound)]
+    [InlineData("/cms/page?lang=zz", HttpStatusCode.BadRequest)]
+    [InlineData("/cms/page?raw=invalid", HttpStatusCode.BadRequest)]
+    [InlineData("/cms/invalid.name", HttpStatusCode.NotFound)]
+    [InlineData("/cms/page", HttpStatusCode.InternalServerError)]
+    public async Task UnsuccessfulRequestsDoNotLogActivity(string url, HttpStatusCode expected)
+    {
+        var store = new TestMarkdownStore { Files = { ["page.md"] = "---\ntitle: [broken\n---\n# Content" } };
+        var activityLog = new RecordingActivityLog();
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+            services.RemoveAll<IActivityLog>();
+            services.AddSingleton<IActivityLog>(activityLog);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync(url);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Empty(activityLog.Entries);
+    }
+
+    [Theory]
+    [InlineData("/cms/page")]
+    [InlineData("/cms/page?raw=true")]
+    public async Task ActivityLoggingFailureReturnsServerError(string url)
+    {
+        var store = new TestMarkdownStore { Files = { ["page.md"] = "# Content" } };
+        var activityLog = new RecordingActivityLog { Failure = new InvalidOperationException("Logging unavailable") };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+            services.RemoveAll<IActivityLog>();
+            services.AddSingleton<IActivityLog>(activityLog);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/cms/training/einfuehrung", "training/einfuehrung", "https://robert-brands.com/cms/training/einfuehrung")]
+    [InlineData("/CMS/training/einfuehrung?lang=en&tracking=123", "training/einfuehrung", "https://robert-brands.com/cms/training/einfuehrung")]
+    [InlineData("/cms/training/einf%C3%BChrung?raw=false", "training/einführung", "https://robert-brands.com/cms/training/einf%C3%BChrung")]
+    [InlineData("/cms/Training/Page", "Training/Page", "https://robert-brands.com/cms/Training/Page")]
+    public async Task CanonicalLinkUsesProductionHostAndRequestedPathWithoutQuery(string url, string path, string canonical)
+    {
+        var store = new TestMarkdownStore
+        {
+            Files = { [$"{path}.en.md"] = "# English", [$"{path}.md"] = "# Default" }
+        };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://alternate.example") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "en");
+
+        var response = await client.GetAsync(url);
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains($"<link rel=\"canonical\" href=\"{canonical}\"", html);
+        Assert.Equal(1, html.Split("rel=\"canonical\"").Length - 1);
+    }
+
     [Fact]
     public async Task NestedPageUsesPreferredBaseLanguageAndRendersMarkdown()
     {
@@ -66,6 +177,119 @@ public sealed class CmsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("<p>First line<br />\nSecond line</p>", html);
         Assert.Contains("<p>Another paragraph</p>", html);
+        Assert.Equal(HttpStatusCode.OK, rawResponse.StatusCode);
+        Assert.Equal(markdown, await rawResponse.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task LocalizedFrontMatterSetsEncodedPageAndSocialMetadata()
+    {
+        const string markdown = "---\ntitle: 'Cloud & \"Security\"'\ndescription: 'Azure & <Entra>'\nimage: https://example.com/image.jpg\nextra: ignored\n---\n# Content";
+        var store = new TestMarkdownStore
+        {
+            Files = { ["page.en.md"] = markdown, ["page.md"] = "# Default" }
+        };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync("/cms/page?lang=en");
+        var html = await response.Content.ReadAsStringAsync();
+        var rawResponse = await client.GetAsync("/cms/page?lang=en&raw=true");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("<title>Cloud &amp; &quot;Security&quot; - robert-brands.com</title>", html);
+        Assert.Contains("<meta property=\"og:title\" content=\"Cloud &amp; &quot;Security&quot;\"", html);
+        Assert.Contains("<meta name=\"twitter:title\" content=\"Cloud &amp; &quot;Security&quot;\"", html);
+        Assert.Contains("<meta name=\"description\" content=\"Azure &amp; &lt;Entra&gt;\"", html);
+        Assert.Contains("<meta property=\"og:description\" content=\"Azure &amp; &lt;Entra&gt;\"", html);
+        Assert.Contains("<meta name=\"twitter:description\" content=\"Azure &amp; &lt;Entra&gt;\"", html);
+        Assert.Contains("<meta property=\"og:image\" content=\"https://example.com/image.jpg\"", html);
+        Assert.Contains("<meta name=\"twitter:image\" content=\"https://example.com/image.jpg\"", html);
+        Assert.Contains("<h1", html);
+        Assert.Contains(">Content</h1>", html);
+        Assert.DoesNotContain("extra: ignored", html);
+        Assert.Equal(markdown, await rawResponse.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "page.en.md", "page.en.md" }, store.Requests);
+    }
+
+    [Theory]
+    [InlineData("# Content")]
+    [InlineData("---\ndescription: Page description\n---\n# Content")]
+    [InlineData("---\n# comment\n---\n# Content")]
+    [InlineData("---\ntitle: \"\"\nimage: \" \"\n---\n# Content")]
+    public async Task MissingFrontMatterFieldsUseExistingDefaults(string markdown)
+    {
+        var store = new TestMarkdownStore { Files = { ["page.md"] = markdown } };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync("/cms/page");
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("<title>CMS - robert-brands.com</title>", html);
+        Assert.Contains("<meta property=\"og:title\" content=\"CMS\"", html);
+        Assert.Contains("<meta property=\"og:image\" content=\"https://robert-brands.com/images/robert-profil.jpg\"", html);
+        Assert.Contains(markdown.Contains("description: Page description")
+            ? "<meta name=\"description\" content=\"Page description\""
+            : "<meta name=\"description\" content=\"Robert Brands - Solution Architect", html);
+    }
+
+    [Fact]
+    public async Task FrontMatterSupportsYamlMultilineValues()
+    {
+        const string markdown = "---\r\ntitle: 'A: title'\r\ndescription: >-\r\n  First sentence.\r\n  Second sentence.\r\n---\r\n# Content";
+        var store = new TestMarkdownStore { Files = { ["page.md"] = markdown } };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync("/cms/page");
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("<title>A: title - robert-brands.com</title>", html);
+        Assert.Contains("<meta name=\"description\" content=\"First sentence. Second sentence.\"", html);
+    }
+
+    [Theory]
+    [InlineData("title: [broken")]
+    [InlineData("- item")]
+    [InlineData("title:\n  - item")]
+    public async Task InvalidFrontMatterReturnsServerErrorButRawRemainsAvailable(string yaml)
+    {
+        var markdown = $"---\n{yaml}\n---\n# Content";
+        var store = new TestMarkdownStore { Files = { ["page.md"] = markdown } };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync("/cms/page");
+        var rawResponse = await client.GetAsync("/cms/page?raw=true");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal(HttpStatusCode.OK, rawResponse.StatusCode);
         Assert.Equal(markdown, await rawResponse.Content.ReadAsStringAsync());
     }
@@ -320,6 +544,20 @@ public sealed class CmsTests
         else
             Assert.Same(exception, await Assert.ThrowsAsync<RequestFailedException>(
                 () => store.ReadAsync("page.md", CancellationToken.None)));
+    }
+
+    private sealed class RecordingActivityLog : IActivityLog
+    {
+        public List<(string Application, string Category, string User, string MessageTag, string Message, string ClientInfo)> Entries { get; } = new();
+        public Exception Failure { get; init; }
+
+        public Task LogActivity(string application, string category, string user, string messageTag, string message, string clientInfo)
+        {
+            if (Failure != null)
+                throw Failure;
+            Entries.Add((application, category, user, messageTag, message, clientInfo));
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FailingContainer(RequestFailedException error) : BlobContainerClient

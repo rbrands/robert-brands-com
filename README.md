@@ -87,10 +87,31 @@ Add `?raw=true` to view the original Markdown as plain text without the site
 layout, for example `/cms/freelancer?lang=en&raw=true`. Language selection and
 fallback work the same way. `raw=false` retains the HTML view; invalid, empty
 or repeated `raw` values return HTTP 400.
+CMS HTML pages use their `https://robert-brands.com/cms/...` URL without query
+parameters as their canonical link, including for localized variants. URL path
+case is preserved because blob names are case-sensitive.
+Successful CMS HTML and raw requests are recorded in the existing activity log
+under category `CMS`, using the requested page path without query parameters.
 Markdig's advanced extensions are enabled, single line breaks render as HTML
 line breaks, blockquotes appear as cards, and
 wide tables scroll horizontally on small screens. Table rows whose cells are
 all empty are hidden, as is a header with no non-empty header cells.
+An optional YAML front matter block at the start of a Markdown file supplies
+page metadata:
+
+```yaml
+---
+title: Robert Brands – Freelancer
+description: Cloud architecture, security and GenAI
+image: https://strbrandswebcms.blob.core.windows.net/images/robert-brands.jpg
+---
+```
+
+`title` sets the page title (with the site's usual suffix) and social title;
+`description` sets the HTML and social description, and `image` the social image.
+Omitted or empty fields retain the site's defaults. Metadata belongs to the
+selected language file. Malformed front matter or non-scalar metadata values
+cause an error on the HTML page; the raw Markdown remains available.
 Links and image URLs use normal browser resolution; the CMS does not serve
 other blobs as assets. The separate `images` and `downloads` containers allow
 anonymous reads of individual blobs, but not container listing. Reference them
