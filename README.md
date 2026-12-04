@@ -87,8 +87,10 @@ Add `?raw=true` to view the original Markdown as plain text without the site
 layout, for example `/cms/freelancer?lang=en&raw=true`. Language selection and
 fallback work the same way. `raw=false` retains the HTML view; invalid, empty
 or repeated `raw` values return HTTP 400.
-Markdig's advanced extensions are enabled, blockquotes appear as cards, and
-wide tables scroll horizontally on small screens.
+Markdig's advanced extensions are enabled, single line breaks render as HTML
+line breaks, blockquotes appear as cards, and
+wide tables scroll horizontally on small screens. Table rows whose cells are
+all empty are hidden, as is a header with no non-empty header cells.
 Links and image URLs use normal browser resolution; the CMS does not serve
 other blobs as assets. The separate `images` and `downloads` containers allow
 anonymous reads of individual blobs, but not container listing. Reference them

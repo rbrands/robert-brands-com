@@ -77,7 +77,10 @@ builder.Services.AddSingleton(provider =>
 });
 builder.Services.AddSingleton(typeof(ICosmosDBRepository<>), typeof(CosmosDBRepository<>));
 builder.Services.AddSingleton<IActivityLog, ActivityLogDBRepository>();
-builder.Services.AddSingleton(new MarkdownPipelineBuilder().UseAdvancedExtensions().Build());
+builder.Services.AddSingleton(new MarkdownPipelineBuilder()
+    .UseAdvancedExtensions()
+    .UseSoftlineBreakAsHardlineBreak()
+    .Build());
 builder.Services.AddSingleton<IMarkdownStore, BlobMarkdownStore>();
 builder.Services.AddSingleton(provider =>
 {

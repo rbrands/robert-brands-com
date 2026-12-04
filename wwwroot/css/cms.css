@@ -65,7 +65,12 @@
     background-color: #e9ecef;
 }
 
-.cms-content tbody tr:nth-child(even) {
+.cms-content table thead:not(:has(th:not(:empty))),
+.cms-content table tr:not(:has(> th:not(:empty), > td:not(:empty))) {
+    display: none;
+}
+
+.cms-content tbody tr:nth-child(even of :has(> th:not(:empty), > td:not(:empty))) {
     background-color: #f8f9fa;
 }
 

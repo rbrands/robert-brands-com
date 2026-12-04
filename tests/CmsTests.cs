@@ -45,6 +45,31 @@ public sealed class CmsTests
         Assert.Contains("cms-content", html);
     }
 
+    [Fact]
+    public async Task SoftLineBreaksRenderAsHtmlBreaksWithoutChangingRawMarkdown()
+    {
+        const string markdown = "First line\nSecond line\n\nAnother paragraph";
+        var store = new TestMarkdownStore { Files = { ["page.md"] = markdown } };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync("/cms/page");
+        var html = (await response.Content.ReadAsStringAsync()).Replace("\r\n", "\n");
+        var rawResponse = await client.GetAsync("/cms/page?raw=true");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("<p>First line<br />\nSecond line</p>", html);
+        Assert.Contains("<p>Another paragraph</p>", html);
+        Assert.Equal(HttpStatusCode.OK, rawResponse.StatusCode);
+        Assert.Equal(markdown, await rawResponse.Content.ReadAsStringAsync());
+    }
+
     [Theory]
     [InlineData("en-US,en;q=0.8", "freelancer.en.md")]
     [InlineData("invalid-unknown", null)]
