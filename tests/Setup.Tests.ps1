@@ -56,6 +56,8 @@ $config = @{
  CosmosDatabaseName = 'existing-db'
  CosmosContainerName = 'existing-container'
  CosmosEndpoint = 'https://example.documents.azure.com/'
+ MarkdownStorageAccountName = 'markdownstorage123'
+ MarkdownStorageContainerName = 'markdown'
  TenantId = '33333333-3333-3333-3333-333333333333'
  AzureAdClientId = '44444444-4444-4444-4444-444444444444'
  AzureAdDomain = 'example.test'
@@ -78,6 +80,16 @@ $config = @{
     if ($LASTEXITCODE -ne 0 -or $output -match 'synthetic-secret-marker' -or
         (Test-Path $marker) -or (Test-Path (Join-Path $sandbox 'infra\main.local.bicepparam'))) {
         throw 'WhatIf must not write, run native tools, or reveal secrets.'
+    }
+
+    foreach ($publicContainer in @('images', 'downloads')) {
+        Set-Content -LiteralPath $configFile -Value ($config.Replace("MarkdownStorageContainerName = 'markdown'", "MarkdownStorageContainerName = '$publicContainer'"))
+        $ErrorActionPreference = 'Continue'
+        $output = & $engine -NoProfile -File $setup -All -WhatIf 2>&1 | Out-String
+        $ErrorActionPreference = 'Stop'
+        if ($LASTEXITCODE -eq 0 -or (Test-Path $marker)) {
+            throw 'The Markdown container must not collide with a public container.'
+        }
     }
 
     Set-Content -LiteralPath $configFile -Value ($config.Replace("GitHubRepository = 'owner/repo'", "GitHubRepository = '__OWNER__/__REPO__'"))

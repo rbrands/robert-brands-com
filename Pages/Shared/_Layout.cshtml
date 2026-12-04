@@ -2,7 +2,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.ApplicationInsights.AspNetCore
 <!DOCTYPE html>
-<html lang="de">
+<html lang="@(ViewData["ContentLanguage"] ?? "de")">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
@@ -48,7 +48,7 @@
         <meta property="og:image" content="https://robert-brands.com/images/robert-profil.jpg" />
         <meta name="twitter:image" content="https://robert-brands.com/images/robert-profil.jpg" />
     }
-    <meta http-equiv="content-language" content="de-de" />
+    <meta http-equiv="content-language" content="@(ViewData["ContentLanguage"] ?? "de-de")" />
     @if (ViewBag.NoRobots ?? false)
     {
         <meta name="robots" content="noindex, nofollow" />

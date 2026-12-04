@@ -44,6 +44,22 @@ origin access to trusted proxies when placing another proxy in front of it.
   and deployment/resource read and write permissions at all relevant scopes.
   Allow for identity and role propagation. Developers using identity locally
   need their own Cosmos data role.
+- Supply a globally unique `MarkdownStorageAccountName` and a valid
+  `MarkdownStorageContainerName` other than `images` or `downloads`. The deployment creates a
+  StorageV2 account in the app resource group with HTTPS, TLS 1.2 and no
+  shared-key access. The Markdown container is private; the separate `images`
+  and `downloads` containers permit anonymous blob reads but not listing. All slots share the Markdown
+  container. Each managed identity receives Storage Blob Data Reader scoped to
+  the container in the roles phase. Local developers need their own reader role;
+  trusted content authors need separate write access through Entra ID. Raw HTML
+  is permitted, so write access is equivalent to publishing executable content.
+  The deployment principal needs permission to create the account and assign
+  and read container-scoped roles.
+- Before enabling account-level anonymous access, inspect **all existing
+  containers**: any already configured for public access can become reachable,
+  even though the Markdown container remains private. Azure Policy may block
+  anonymous access. Verify a known image and download are accessible anonymously
+  and the Markdown container is not after deployment.
 - Configure GitHub Actions OIDC federation for the explicit repository and
   trusted branch/ref, with rights in both subscriptions; no publish profile or
   client secret is used for deployment. Restrict who can run these workflows and
@@ -90,6 +106,11 @@ remove that specific user-secret manually.
 non-confidential deployment parameters, not runtime secrets. `-Bicep` writes
 ignored `infra/main.local.bicepparam`. The committed `main.bicepparam` is a
 placeholder-only example. Neither contains a Cosmos key or raw vault secret.
+For an existing deployment, update the local configuration with the Markdown
+storage names and rerun `-Bicep` and `-GitHub` before using the updated
+infrastructure workflow. Review the GitHub secret update before enabling the
+workflow; the account and container are created only by an approved app-phase
+apply.
 
 On a matching push to `master`, **Linux infrastructure** runs validation and
 what-if for both `app` and `roles`, without applying changes. Each phase previews
@@ -105,10 +126,10 @@ validation and what-if rather than applying a saved preview:
 1. Select `phase=app`, `apply=false`; review the app and slot changes. Only
    after approval run `phase=app`, `apply=true`. This creates the apps and their
    system-assigned identities, but does not deploy the application package or
-   grant access to Key Vault or Cosmos.
+   grant access to Key Vault, Cosmos or Markdown blobs.
 2. Select `phase=roles`, `apply=false`; this reads and verifies the three
    existing owned apps and their identities and previews their secret-scoped
-   vault and container-scoped Cosmos roles. After reviewing and approving that
+   vault, container-scoped Cosmos and Markdown Blob reader roles. After reviewing and approving that
    preview, run `phase=roles`, `apply=true`. The app and slots are not ready
    for use until these role assignments propagate.
 
@@ -117,7 +138,7 @@ and scope without reading secret values. In preview it reports assignments that
 are present or missing; missing assignments are expected before the first
 apply. After apply it retries briefly for propagation and fails if any
 assignment is still missing or cannot be read. This verifies role assignments,
-not actual Key Vault or Cosmos data access.
+not actual Key Vault, Cosmos or Blob Storage data access.
 
 Each phase uses a resource-group deployment, repeats validation and what-if
 before applying, and rejects resource deletes, unexpected changes, unsupported
@@ -125,8 +146,8 @@ or unresolved results. Both phases allow `Ignore` only for the two existing
 managed certificates named `robert-brands.com-<appName>` and
 `www.robert-brands.com-<appName>` in the app resource group. Certificate
 creation, modification and deletion remain blocked. During the roles phase,
-`Ignore` is also allowed for the exact owned app and slot resource IDs, which
-that phase does not deploy; other ignored resources are rejected.
+`Ignore` is also allowed for the exact owned app, slot and Markdown storage
+resource IDs, which that phase does not deploy; other ignored resources are rejected.
 
 The app template preserves the production app's Application Insights
 `hidden-link: /app-insights-resource-id` tag. Azure what-if can report property

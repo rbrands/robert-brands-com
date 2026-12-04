@@ -27,16 +27,27 @@ CONFIG = {
     "cosmosDatabaseName": "database",
     "cosmosContainerName": "container",
     "cosmosEndpoint": "https://example.documents.azure.com/",
+    "markdownStorageAccountName": "markdownstorage123",
+    "markdownStorageContainerName": "markdown",
     "useAzureAdClientSecret": False,
 }
 ROOT = "/subscriptions/new-sub/resourcegroups/"
 APP = ROOT + "app-rg/providers/microsoft.web/sites/new-app"
 VAULT = ROOT + "central/providers/microsoft.keyvault/vaults/vault"
 COSMOS = "/subscriptions/old-sub/resourcegroups/old-rg/providers/microsoft.documentdb/databaseaccounts/account"
+STORAGE = ROOT + "app-rg/providers/microsoft.storage/storageaccounts/markdownstorage123"
+STORAGE_CONTAINER = STORAGE + "/blobservices/default/containers/markdown"
+IMAGES_CONTAINER = STORAGE + "/blobservices/default/containers/images"
+DOWNLOADS_CONTAINER = STORAGE + "/blobservices/default/containers/downloads"
 ID = "11111111-1111-1111-1111-111111111111"
 PRINCIPALS = [ID, "22222222-2222-2222-2222-222222222222", "33333333-3333-3333-3333-333333333333"]
 COSMOS_ROLE = COSMOS + "/sqlroleassignments/" + ID
 VAULT_ROLE = VAULT + "/secrets/robert-brands-recaptcha-secret/providers/microsoft.authorization/roleassignments/" + ID
+STORAGE_ASSIGNMENT = STORAGE_CONTAINER + "/providers/microsoft.authorization/roleassignments/" + ID
+STORAGE_PROPERTIES = {
+    "roleDefinitionId": "/subscriptions/new-sub/providers/microsoft.authorization/roledefinitions/2a2b9908-6ea1-4ae2-8e65-a410df84e7d1",
+    "principalId": ID,
+}
 COSMOS_PROPERTIES = {
     "scope": COSMOS + "/dbs/database/colls/container",
     "roleDefinitionId": COSMOS + "/sqlroledefinitions/00000000-0000-0000-0000-000000000002",
@@ -60,8 +71,12 @@ class SafetyTests(unittest.TestCase):
     def test_allowed_resources_and_scoped_roles(self):
         changes = [change(path) for path in (APP, APP + "/slots/dev", APP + "/slots/staging", APP + "/config/slotconfignames")]
         self.run_guard(changes)
+        self.run_guard([change(STORAGE), change(STORAGE + "/blobservices/default"),
+                        change(STORAGE_CONTAINER), change(IMAGES_CONTAINER), change(DOWNLOADS_CONTAINER)])
+        self.run_guard([change(IMAGES_CONTAINER, "Ignore"), change(DOWNLOADS_CONTAINER, "Ignore")], "roles", PRINCIPALS)
         self.run_guard([change(COSMOS_ROLE, properties=COSMOS_PROPERTIES),
-                        change(VAULT_ROLE, properties=VAULT_PROPERTIES)], "roles", PRINCIPALS)
+                        change(VAULT_ROLE, properties=VAULT_PROPERTIES),
+                        change(STORAGE_ASSIGNMENT, properties=STORAGE_PROPERTIES)], "roles", PRINCIPALS)
 
     def test_rejects_changes_to_existing_resources_and_extra_slots(self):
         paths = [
@@ -71,6 +86,7 @@ class SafetyTests(unittest.TestCase):
             ROOT + "central/providers/microsoft.insights/components/insights",
             ROOT + "app-rg/providers/microsoft.web/sites/windows-app",
             APP + "/slots/other", APP + "/slots/dev/config/web",
+            STORAGE + "/blobservices/default/containers/other",
             ROOT + "app-rg/providers/microsoft.resources/deployments/linux-site",
         ]
         for path in paths:
@@ -89,6 +105,12 @@ class SafetyTests(unittest.TestCase):
             change(VAULT_ROLE, properties={"roleDefinitionId": "wrong"}),
             change(COSMOS_ROLE, properties={**COSMOS_PROPERTIES, "principalId": "44444444-4444-4444-4444-444444444444"}),
             change(VAULT_ROLE, properties={**VAULT_PROPERTIES, "principalId": "44444444-4444-4444-4444-444444444444"}),
+            change(STORAGE_ASSIGNMENT, properties={**STORAGE_PROPERTIES, "principalId": "44444444-4444-4444-4444-444444444444"}),
+            change(STORAGE_ASSIGNMENT, properties={**STORAGE_PROPERTIES, "roleDefinitionId": "wrong"}),
+            change(STORAGE_ASSIGNMENT, properties={**STORAGE_PROPERTIES, "scope": STORAGE}),
+            change(STORAGE + "/providers/microsoft.authorization/roleassignments/" + ID, properties=STORAGE_PROPERTIES),
+            change(IMAGES_CONTAINER + "/providers/microsoft.authorization/roleassignments/" + ID, properties=STORAGE_PROPERTIES),
+            change(DOWNLOADS_CONTAINER + "/providers/microsoft.authorization/roleassignments/" + ID, properties=STORAGE_PROPERTIES),
             change(APP),
         ]
         for item in invalid:
@@ -96,6 +118,10 @@ class SafetyTests(unittest.TestCase):
                 self.run_guard([item], "roles", PRINCIPALS)
         with self.assertRaises(ValueError):
             self.run_guard([change(COSMOS_ROLE, properties=COSMOS_PROPERTIES)])
+        with self.assertRaises(ValueError):
+            self.run_guard([change(IMAGES_CONTAINER, "Delete")])
+        with self.assertRaises(ValueError):
+            self.run_guard([change(DOWNLOADS_CONTAINER, "Delete")])
         with self.assertRaises(ValueError):
             self.run_guard([], "roles", [ID, ID, ID])
         self.run_guard([change(APP, "Ignore"), change(APP + "/slots/dev", "Ignore")], "roles", PRINCIPALS)
@@ -306,6 +332,29 @@ class SafetyTests(unittest.TestCase):
             with self.subTest(partition=partition), self.assertRaises(RuntimeError):
                 preflight.check_container_partition_key({"resource": {"partitionKey": partition}})
 
+    def test_markdown_storage_rejects_unowned_or_unavailable_accounts(self):
+        for tags in ({}, {"managed-by": "other"}):
+            with self.subTest(tags=tags), patch.object(preflight, "az", return_value=[
+                    {"name": CONFIG["markdownStorageAccountName"], "tags": tags}]), self.assertRaises(RuntimeError):
+                preflight.check_markdown_storage(CONFIG, "new-sub")
+        with patch.object(preflight, "az", side_effect=[[], {"nameAvailable": False}]), self.assertRaises(RuntimeError):
+            preflight.check_markdown_storage(CONFIG, "new-sub")
+        with patch.object(preflight, "az", side_effect=[[], {"nameAvailable": True}]):
+            preflight.check_markdown_storage(CONFIG, "new-sub")
+        with patch.object(preflight, "az", return_value=[{
+                "name": CONFIG["markdownStorageAccountName"], "tags": {"managed-by": "robert-brands-linux-bicep"}}]):
+            preflight.check_markdown_storage(CONFIG, "new-sub")
+        with self.assertRaises(ValueError):
+            preflight.check_markdown_storage({**CONFIG, "markdownStorageContainerName": "bad--name"}, "new-sub")
+        with self.assertRaises(ValueError):
+            preflight.check_markdown_storage({**CONFIG, "markdownStorageContainerName": "images"}, "new-sub")
+        with self.assertRaises(ValueError):
+            verify({**CONFIG, "markdownStorageContainerName": "images"}, "new-sub", {"changes": []}, "app")
+        with self.assertRaises(ValueError):
+            preflight.check_markdown_storage({**CONFIG, "markdownStorageContainerName": "downloads"}, "new-sub")
+        with self.assertRaises(ValueError):
+            verify({**CONFIG, "markdownStorageContainerName": "downloads"}, "new-sub", {"changes": []}, "app")
+
     def test_role_report_checks_each_identity_role_and_scope(self):
         expected = role_checks["expected_assignments"](CONFIG, "new-sub", PRINCIPALS)
         assignments = {}
@@ -317,13 +366,13 @@ class SafetyTests(unittest.TestCase):
         with patch.dict(role_checks["verify"].__globals__, {"read_assignments": assignments.__getitem__}), \
                 contextlib.redirect_stdout(output):
             role_checks["verify"](CONFIG, "new-sub", PRINCIPALS, True, attempts=1)
-        self.assertEqual(output.getvalue().count("PRESENT |"), 9)
+        self.assertEqual(output.getvalue().count("PRESENT |"), 12)
         for label in ("production", "dev", "staging"):
             self.assertIn(f"| {label} |", output.getvalue())
-        self.assertIn("Verified all 9 expected role assignments.", output.getvalue())
+        self.assertIn("Verified all 12 expected role assignments.", output.getvalue())
 
         optional = {**CONFIG, "useAzureAdClientSecret": True}
-        self.assertEqual(len(role_checks["expected_assignments"](optional, "new-sub", PRINCIPALS)), 12)
+        self.assertEqual(len(role_checks["expected_assignments"](optional, "new-sub", PRINCIPALS)), 15)
 
     def test_missing_or_conditional_role_is_not_reported_as_verified(self):
         expected = role_checks["expected_assignments"](CONFIG, "new-sub", PRINCIPALS)
@@ -370,7 +419,7 @@ class SafetyTests(unittest.TestCase):
             role_checks["verify"](CONFIG, "new-sub", PRINCIPALS, True, attempts=2, delay=1)
         self.assertEqual(sleeps, [1])
         self.assertIn("retrying", output.getvalue())
-        self.assertEqual(output.getvalue().count("PRESENT |"), 9)
+        self.assertEqual(output.getvalue().count("PRESENT |"), 12)
 
     def test_role_read_paginates_and_rejects_untrusted_continuations(self):
         first = "https://management.azure.com/first"

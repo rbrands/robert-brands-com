@@ -26,11 +26,12 @@ $infraKeys = @(
     'AppName', 'PlanName', 'KeyVaultName', 'AppInsightsName', 'CosmosSubscriptionId',
     'CosmosResourceGroupName', 'CosmosAccountName', 'CosmosDatabaseName',
     'CosmosContainerName', 'CosmosEndpoint', 'TenantId', 'AzureAdClientId',
-    'AzureAdDomain', 'AzureAdInstance', 'AzureAdCallbackPath', 'RecaptchaSiteKey'
+    'AzureAdDomain', 'AzureAdInstance', 'AzureAdCallbackPath', 'RecaptchaSiteKey',
+    'MarkdownStorageAccountName', 'MarkdownStorageContainerName'
 )
 $runtimeKeys = @('CosmosEndpoint', 'CosmosDatabaseName', 'CosmosContainerName', 'TenantId',
     'AzureAdClientId', 'AzureAdDomain', 'AzureAdInstance', 'AzureAdCallbackPath',
-    'RecaptchaSiteKey', 'RecaptchaSecretKey', 'TinyMceApiKey')
+    'RecaptchaSiteKey', 'RecaptchaSecretKey', 'TinyMceApiKey', 'MarkdownStorageAccountName', 'MarkdownStorageContainerName')
 $required = @()
 if ($Secrets) { $required += $runtimeKeys }
 if ($KeyVault) { $required += @('SubscriptionId', 'CentralResourceGroupName', 'KeyVaultName', 'RecaptchaSecretKey', 'TinyMceApiKey') }
@@ -66,6 +67,15 @@ if (($required -contains 'AzureAdCallbackPath') -and -not ([string]$config.Azure
 if ($GitHub -and [string]$config.GitHubRepository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
     throw 'GitHubRepository must be owner/repository.'
 }
+if ($required -contains 'MarkdownStorageAccountName' -and [string]$config.MarkdownStorageAccountName -cnotmatch '^[a-z0-9]{3,24}$') {
+    throw 'MarkdownStorageAccountName must contain 3 to 24 lowercase letters or digits.'
+}
+if ($required -contains 'MarkdownStorageContainerName' -and
+    ([string]$config.MarkdownStorageContainerName -cnotmatch '^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])$' -or
+     [string]$config.MarkdownStorageContainerName -match '--' -or
+     [string]$config.MarkdownStorageContainerName -cin @('images', 'downloads'))) {
+    throw 'MarkdownStorageContainerName must be a valid lowercase Azure container name other than images or downloads.'
+}
 
 if ($Bicep -or $GitHub) {
 $parameters = [ordered]@{
@@ -82,6 +92,8 @@ $parameters = [ordered]@{
     cosmosDatabaseName = $config.CosmosDatabaseName
     cosmosContainerName = $config.CosmosContainerName
     cosmosEndpoint = $config.CosmosEndpoint
+    markdownStorageAccountName = $config.MarkdownStorageAccountName
+    markdownStorageContainerName = $config.MarkdownStorageContainerName
     tenantId = $config.TenantId
     azureAdClientId = $config.AzureAdClientId
     azureAdDomain = $config.AzureAdDomain
@@ -138,6 +150,8 @@ if ($Secrets -and $PSCmdlet.ShouldProcess('local .NET user secrets', 'Merge appl
         'SiteDB:DatabaseName' = $config.CosmosDatabaseName
         'SiteDB:CollectionName' = $config.CosmosContainerName
         'SiteDB:CreateIfNotExists' = 'false'
+        'MarkdownStorage:Endpoint' = "https://$($config.MarkdownStorageAccountName).blob.core.windows.net"
+        'MarkdownStorage:ContainerName' = $config.MarkdownStorageContainerName
         'AzureAd:Instance' = $config.AzureAdInstance
         'AzureAd:Domain' = $config.AzureAdDomain
         'AzureAd:TenantId' = $config.TenantId

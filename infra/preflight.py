@@ -1,6 +1,7 @@
 """Read-only checks before any Linux infrastructure deployment."""
 import json
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -70,6 +71,23 @@ def check_container_partition_key(container):
         )
 
 
+def check_markdown_storage(config, subscription):
+    storage_name = config["markdownStorageAccountName"]
+    container_name = config["markdownStorageContainerName"]
+    if (not re.fullmatch(r"[a-z0-9]{3,24}", storage_name)
+            or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", container_name)
+            or "--" in container_name or container_name in {"images", "downloads"}):
+        raise ValueError("Invalid Markdown storage account or container name.")
+    common = ["--subscription", subscription]
+    accounts = az("storage", "account", "list", "--resource-group", config["appResourceGroupName"], *common)
+    storage = [account for account in accounts if account["name"].lower() == storage_name]
+    if storage:
+        if (storage[0].get("tags") or {}).get("managed-by") != "robert-brands-linux-bicep":
+            raise RuntimeError("Existing Markdown storage is not owned by this deployment.")
+    elif not az("storage", "account", "check-name", "--name", storage_name, *common).get("nameAvailable"):
+        raise RuntimeError("Markdown storage account name is not available.")
+
+
 def preflight():
     config = json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"])
     subscription = os.environ["AZURE_SUBSCRIPTION_ID"]
@@ -110,6 +128,7 @@ def preflight():
                    "--resource-group", config["cosmosResourceGroupName"], "--database-name", config["cosmosDatabaseName"],
                    "--name", config["cosmosContainerName"], "--subscription", cosmos_sub)
     check_container_partition_key(container)
+    check_markdown_storage(config, subscription)
     # Resource list avoids mistaking an authorization failure for a missing app.
     apps = az("webapp", "list", "--resource-group", app_rg, *common)
     existing = [app for app in apps if app["name"].lower() == app_name.lower()]

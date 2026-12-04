@@ -7,6 +7,7 @@ This site is my personal website and provides a very simple CMS. I use it to sha
 - .NET 10 / ASP.NET Core with server-rendered Razor Pages
 - Authentication with Microsoft Entra ID
 - NoSQL database Azure Cosmos DB
+- Markdown content in private Azure Blob Storage, rendered with Markdig
 - Azure App Service on Linux with deployment slots
 - Responsive Design with Bootstrap
 - GitHub Actions
@@ -25,6 +26,7 @@ graph TD;
     C --> E[Authentication Service<br>Auth]
     E --> F[Microsoft Entra ID<br>Identity]
     C --> H[Cosmos DB<br>Database]
+    C --> S[Blob Storage<br>Markdown]
     C --> K[Application Insights<br>Monitoring]
     B --> V[Key Vault<br>Linux runtime secrets]
 ```
@@ -64,6 +66,55 @@ or the Linux app/slot managed identity). An explicitly configured
 There is no fallback to a key after an identity failure. The application never
 creates databases or containers; `SiteDB:CreateIfNotExists=true` is rejected at
 startup.
+
+## Markdown pages
+
+The public route `/cms/freelancer` reads `freelancer.md` from the configured
+private Blob Storage container. Nested routes map to blob paths, so
+`/cms/training/einfuehrung` reads `training/einfuehrung.md`. Path segments
+allow letters, digits, hyphens and underscores; the URL does not include
+`.md`.
+
+The preferred `Accept-Language` value selects the base language first: for
+`en-US`, the app tries `freelancer.en.md`, then `freelancer.md` if that blob
+does not exist. The `lang` query parameter overrides the browser language:
+`/cms/freelancer?lang=en` selects English, and regional values such as `en-US`
+use the base language. If the requested language file is missing, the default
+file is used; invalid, empty or repeated `lang` values return HTTP 400. Storage
+access failures are errors, not language fallbacks. An unsupported preferred
+browser language uses the default file.
+Add `?raw=true` to view the original Markdown as plain text without the site
+layout, for example `/cms/freelancer?lang=en&raw=true`. Language selection and
+fallback work the same way. `raw=false` retains the HTML view; invalid, empty
+or repeated `raw` values return HTTP 400.
+Markdig's advanced extensions are enabled, single line breaks render as HTML
+line breaks, blockquotes appear as cards, and
+wide tables scroll horizontally on small screens. Table rows whose cells are
+all empty are hidden, as is a header with no non-empty header cells.
+Links and image URLs use normal browser resolution; the CMS does not serve
+other blobs as assets. The separate `images` and `downloads` containers allow
+anonymous reads of individual blobs, but not container listing. Reference them
+by their full URLs, for example
+`https://<account>.blob.core.windows.net/images/photo.jpg` and
+`https://<account>.blob.core.windows.net/downloads/document.pdf`.
+Only publish files intended for everyone; uploading requires an appropriate
+Entra data role.
+
+Set `MarkdownStorage:Endpoint` to the account's HTTPS blob endpoint and
+`MarkdownStorage:ContainerName` to the private container name (not `images` or
+`downloads`). The setup script derives
+both from `MarkdownStorageAccountName` and `MarkdownStorageContainerName`.
+Use `az login` and grant the local developer **Storage Blob Data Reader** on
+the container. The Azure app and slots use their own managed identities.
+Production, dev and staging share the same content.
+
+Markdown can contain raw HTML, which is rendered without sanitization. Only
+trusted authors must have permission to upload or modify blobs; an upload can
+execute scripts in visitors' browsers. Grant authors an appropriate separate
+write role, and use Entra authentication (for example `az storage blob upload
+--auth-mode login`). The application itself has read-only access. Account keys,
+anonymous access to Markdown blobs, uploads and editing through the website are not enabled.
+Changing a blob affects every slot.
 
 Application Insights uses `APPLICATIONINSIGHTS_CONNECTION_STRING` or
 `ApplicationInsights:ConnectionString`. Without a connection string it is
