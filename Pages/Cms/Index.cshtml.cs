@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -16,6 +17,10 @@ namespace robert_brands_com.Pages.Cms;
 [AllowAnonymous]
 public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline) : PageModel
 {
+    private static readonly HashSet<string> SupportedCultures = new(
+        CultureInfo.GetCultures(CultureTypes.AllCultures).Select(culture => culture.Name),
+        StringComparer.OrdinalIgnoreCase);
+
     public string Html { get; private set; }
     public string Language { get; private set; }
 
@@ -27,7 +32,22 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline) 
                 !char.IsLetterOrDigit(character) && character != '-' && character != '_')))
             return NotFound();
 
-        var language = PreferredLanguage(Request.Headers.AcceptLanguage);
+        var raw = false;
+        if (Request.Query.TryGetValue("raw", out var requestedRaw) &&
+            (requestedRaw.Count != 1 || !bool.TryParse(requestedRaw[0], out raw)))
+            return BadRequest("Invalid raw parameter.");
+
+        string language;
+        if (Request.Query.TryGetValue("lang", out var requestedLanguage))
+        {
+            if (requestedLanguage.Count != 1 || !SupportedCultures.Contains(requestedLanguage[0]) ||
+                (language = BaseLanguage(requestedLanguage[0])) == null)
+                return BadRequest("Invalid lang parameter.");
+        }
+        else
+        {
+            language = PreferredLanguage(Request.Headers.AcceptLanguage);
+        }
         string content = null;
         if (language != null)
         {
@@ -40,6 +60,11 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline) 
             return NotFound();
         if (Language != null)
             Response.Headers.ContentLanguage = Language;
+        if (raw)
+        {
+            Response.Headers.XContentTypeOptions = "nosniff";
+            return Content(content, "text/plain; charset=utf-8");
+        }
         Html = Markdown.ToHtml(content, pipeline);
         return Page();
     }
@@ -52,9 +77,16 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline) 
             .FirstOrDefault(value => (value.Quality ?? 1) > 0);
         if (preferred == null || preferred.Value.Value == "*")
             return null;
+        return BaseLanguage(preferred.Value.Value);
+    }
+
+    private static string BaseLanguage(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return null;
         try
         {
-            var language = CultureInfo.GetCultureInfo(preferred.Value.Value).TwoLetterISOLanguageName;
+            var language = CultureInfo.GetCultureInfo(value).TwoLetterISOLanguageName;
             return language.All(character => character is >= 'a' and <= 'z') ? language : null;
         }
         catch (CultureNotFoundException)

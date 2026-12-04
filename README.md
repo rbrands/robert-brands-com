@@ -77,8 +77,17 @@ allow letters, digits, hyphens and underscores; the URL does not include
 
 The preferred `Accept-Language` value selects the base language first: for
 `en-US`, the app tries `freelancer.en.md`, then `freelancer.md` if that blob
-does not exist. Storage access failures are errors, not language fallbacks.
-Markdig's advanced extensions are enabled and blockquotes appear as cards.
+does not exist. The `lang` query parameter overrides the browser language:
+`/cms/freelancer?lang=en` selects English, and regional values such as `en-US`
+use the base language. If the requested language file is missing, the default
+file is used; invalid, empty or repeated `lang` values return HTTP 400. Storage
+access failures are errors, not language fallbacks.
+Add `?raw=true` to view the original Markdown as plain text without the site
+layout, for example `/cms/freelancer?lang=en&raw=true`. Language selection and
+fallback work the same way. `raw=false` retains the HTML view; invalid, empty
+or repeated `raw` values return HTTP 400.
+Markdig's advanced extensions are enabled, blockquotes appear as cards, and
+wide tables scroll horizontally on small screens.
 Links and image URLs use normal browser resolution; the CMS does not serve
 other blobs as assets. The separate `images` and `downloads` containers allow
 anonymous reads of individual blobs, but not container listing. Reference them
