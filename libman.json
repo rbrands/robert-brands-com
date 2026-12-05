@@ -5,6 +5,11 @@
     {
       "library": "open-iconic@1.1.1",
       "destination": "wwwroot/lib/open-iconic/"
+    },
+    {
+      "library": "mermaid@12.4.1",
+      "destination": "wwwroot/lib/mermaid/",
+      "files": [ "mermaid.min.js" ]
     }
   ]
 }

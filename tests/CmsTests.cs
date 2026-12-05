@@ -13,6 +13,49 @@ namespace robert_brands_com.Tests;
 public sealed class CmsTests
 {
     [Theory]
+    [InlineData("```mermaid\ngraph TD\nA --> B\n```", true)]
+    [InlineData("> ```MERMAID\n> graph TD\n> A --> B\n> ```", true)]
+    [InlineData("```text\nmermaid\n```", false)]
+    [InlineData("# No diagrams", false)]
+    public async Task MermaidScriptsAreLoadedOnlyForDiagramPages(string markdown, bool hasDiagram)
+    {
+        var store = new TestMarkdownStore { Files = { ["page.md"] = markdown } };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync("/cms/page");
+        var html = await response.Content.ReadAsStringAsync();
+        var rawResponse = await client.GetAsync("/cms/page?raw=true");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(hasDiagram, html.Contains("/lib/mermaid/mermaid.min.js"));
+        Assert.Equal(hasDiagram, html.Contains("/js/cms-mermaid.js"));
+        Assert.Equal(markdown, await rawResponse.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("/lib/mermaid/mermaid.min.js")]
+    [InlineData("/js/cms-mermaid.js")]
+    public async Task MermaidScriptsAreServedLocally(string path)
+    {
+        using var root = new AppFactory();
+        using var client = root.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        using var response = await client.GetAsync(path, HttpCompletionOption.ResponseHeadersRead);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("javascript", response.Content.Headers.ContentType?.MediaType);
+        Assert.True(response.Content.Headers.ContentLength > 0);
+    }
+
+    [Theory]
     [InlineData("/cms/training/page?lang=en", false)]
     [InlineData("/cms/training/page?lang=en&raw=true", true)]
     public async Task SuccessfulRequestsLogTheCmsPath(string url, bool authenticated)

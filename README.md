@@ -96,6 +96,17 @@ Markdig's advanced extensions are enabled, single line breaks render as HTML
 line breaks, blockquotes appear as cards, and
 wide tables scroll horizontally on small screens. Table rows whose cells are
 all empty are hidden, as is a header with no non-empty header cells.
+Mermaid fenced code blocks render as diagrams in the browser; the Mermaid
+library is served locally and loaded only when a CMS page contains a diagram.
+For example:
+
+````markdown
+```mermaid
+graph TD
+    A[Start] --> B[End]
+```
+````
+
 An optional YAML front matter block at the start of a Markdown file supplies
 page metadata:
 

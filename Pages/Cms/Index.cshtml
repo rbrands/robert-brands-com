@@ -15,6 +15,13 @@
 @section CSS {
     <link rel="stylesheet" href="~/css/cms.css" asp-append-version="true" />
 }
+@section Scripts {
+    @if (Model.HasMermaidDiagrams)
+    {
+        <script src="~/lib/mermaid/mermaid.min.js" asp-append-version="true" defer></script>
+        <script src="~/js/cms-mermaid.js" asp-append-version="true" defer></script>
+    }
+}
 <div class="container cms-content">
     @Html.Raw(Model.Html)
 </div>

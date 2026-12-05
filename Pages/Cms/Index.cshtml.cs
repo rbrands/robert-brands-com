@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Markdig;
 using Markdig.Extensions.Yaml;
+using Markdig.Syntax;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +31,7 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline, 
     public string Description { get; private set; }
     public string Image { get; private set; }
     public string CanonicalUrl { get; private set; }
+    public bool HasMermaidDiagrams { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(string path, CancellationToken cancellationToken)
     {
@@ -75,6 +77,8 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline, 
         CanonicalUrl = "https://robert-brands.com/cms/" +
             string.Join("/", path.Split('/').Select(Uri.EscapeDataString));
         var document = Markdown.Parse(content, pipeline);
+        HasMermaidDiagrams = document.Descendants<FencedCodeBlock>()
+            .Any(block => string.Equals(block.Info, "mermaid", StringComparison.OrdinalIgnoreCase));
         if (document.FirstOrDefault() is YamlFrontMatterBlock frontMatter)
         {
             var yaml = new YamlStream();
