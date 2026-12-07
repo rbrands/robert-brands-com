@@ -204,7 +204,7 @@ if ($Bicep -and $PSCmdlet.ShouldProcess('infra/main.local.bicepparam', 'Generate
     }
     [IO.File]::WriteAllLines((Join-Path $root 'infra\main.local.bicepparam'), $lines, (New-Object System.Text.UTF8Encoding($false)))
 }
-if ($GitHub -and $PSCmdlet.ShouldProcess("repository $($config.GitHubRepository)", 'Set Linux OIDC and deployment configuration')) {
+if ($GitHub -and $PSCmdlet.ShouldProcess("repository $($config.GitHubRepository)", 'Set Actions and Dependabot Linux OIDC and deployment configuration')) {
     $githubValues = [ordered]@{
         LINUX_AZURE_CLIENT_ID = $config.AzureDeploymentClientId
         LINUX_AZURE_TENANT_ID = $config.TenantId
@@ -212,6 +212,8 @@ if ($GitHub -and $PSCmdlet.ShouldProcess("repository $($config.GitHubRepository)
         LINUX_DEPLOYMENT_CONFIG = ($parameters | ConvertTo-Json -Compress)
     }
     foreach ($entry in $githubValues.GetEnumerator()) {
-        Invoke-InputCommand "Setting GitHub secret $($entry.Key)" ([string]$entry.Value) 'gh' @('secret', 'set', $entry.Key, '--repo', $config.GitHubRepository)
+        foreach ($app in @('actions', 'dependabot')) {
+            Invoke-InputCommand "Setting GitHub $app secret $($entry.Key)" ([string]$entry.Value) 'gh' @('secret', 'set', $entry.Key, '--repo', $config.GitHubRepository, '--app', $app)
+        }
     }
 }

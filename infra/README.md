@@ -102,8 +102,10 @@ To remove an obsolete optional secret from a previously configured local setup,
 remove that specific user-secret manually.
 
 `-GitHub` sets exactly `LINUX_AZURE_CLIENT_ID`, `LINUX_AZURE_TENANT_ID`,
-`LINUX_AZURE_SUBSCRIPTION_ID`, and `LINUX_DEPLOYMENT_CONFIG`; the latter holds
-non-confidential deployment parameters, not runtime secrets. `-Bicep` writes
+`LINUX_AZURE_SUBSCRIPTION_ID`, and `LINUX_DEPLOYMENT_CONFIG` as both Actions and
+Dependabot repository secrets; the latter holds non-confidential deployment
+parameters, not runtime secrets. Dependabot pull requests still require `dev`
+environment approval. `-Bicep` writes
 ignored `infra/main.local.bicepparam`. The committed `main.bicepparam` is a
 placeholder-only example. Neither contains a Cosmos key or raw vault secret.
 For an existing deployment, update the local configuration with the Markdown

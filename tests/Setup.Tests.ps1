@@ -3,6 +3,9 @@ $root = Split-Path -Parent $PSScriptRoot
 $sandbox = Join-Path $PSScriptRoot ('.setup-test-' + [guid]::NewGuid().ToString('N'))
 $oldPath = $env:PATH
 $oldMarker = $env:SETUP_TEST_MARKER
+$oldGhArgs = $env:SETUP_TEST_GH_ARGS
+$oldGhValues = $env:SETUP_TEST_GH_VALUES
+$oldGhFailDependabot = $env:SETUP_TEST_GH_FAIL_DEPENDABOT
 $engine = (Get-Process -Id $PID).Path
 try {
     $null = New-Item -ItemType Directory -Path $sandbox
@@ -134,6 +137,48 @@ $config = @{
         throw 'GitHub failure must suppress native output.'
     }
 
+    $env:SETUP_TEST_GH_ARGS = Join-Path $sandbox 'gh-args'
+    $env:SETUP_TEST_GH_VALUES = Join-Path $sandbox 'gh-values'
+    @'
+@echo off
+if "%1 %2"=="repo view" (
+  echo {"nameWithOwner":"owner/repo"}
+  exit /b 0
+)
+if "%SETUP_TEST_GH_FAIL_DEPENDABOT% %7"=="1 dependabot" (
+  echo synthetic-secret-marker
+  exit /b 9
+)
+setlocal EnableDelayedExpansion
+set /p "value="
+echo %*>> "%SETUP_TEST_GH_ARGS%"
+echo(!value!>> "%SETUP_TEST_GH_VALUES%"
+exit /b 0
+'@ | Set-Content -LiteralPath (Join-Path $sandbox 'bin\gh.cmd')
+    $output = & $engine -NoProfile -File $setup -GitHub 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { throw 'GitHub secret setup failed.' }
+    $calls = @(Get-Content -LiteralPath $env:SETUP_TEST_GH_ARGS)
+    $values = @(Get-Content -LiteralPath $env:SETUP_TEST_GH_VALUES)
+    $names = @('LINUX_AZURE_CLIENT_ID', 'LINUX_AZURE_TENANT_ID', 'LINUX_AZURE_SUBSCRIPTION_ID', 'LINUX_DEPLOYMENT_CONFIG')
+    if ($calls.Count -ne 8 -or $values.Count -ne 8) { throw 'Both secret stores must receive all four values.' }
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        $index = 2 * $i
+        if ($calls[$index] -ne "secret set $($names[$i]) --repo owner/repo --app actions" -or
+            $calls[$index + 1] -ne "secret set $($names[$i]) --repo owner/repo --app dependabot" -or
+            $values[$index] -ne $values[$index + 1]) {
+            throw 'Actions and Dependabot must receive the same named values.'
+        }
+    }
+
+    $env:SETUP_TEST_GH_FAIL_DEPENDABOT = '1'
+    $ErrorActionPreference = 'Continue'
+    $output = & $engine -NoProfile -File $setup -GitHub 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -eq 0 -or $output -notmatch 'dependabot' -or $output -match 'synthetic-secret-marker') {
+        throw 'Dependabot secret failures must be reported without exposing native output.'
+    }
+    Remove-Item Env:\SETUP_TEST_GH_FAIL_DEPENDABOT
+
     $output = & $engine -NoProfile -File $setup -Bicep 2>&1 | Out-String
     $paramFile = Join-Path $sandbox 'infra\main.local.bicepparam'
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $paramFile)) { throw 'Bicep parameter generation failed.' }
@@ -146,5 +191,8 @@ $config = @{
 } finally {
     $env:PATH = $oldPath
     $env:SETUP_TEST_MARKER = $oldMarker
+    $env:SETUP_TEST_GH_ARGS = $oldGhArgs
+    $env:SETUP_TEST_GH_VALUES = $oldGhValues
+    $env:SETUP_TEST_GH_FAIL_DEPENDABOT = $oldGhFailDependabot
     if (Test-Path -LiteralPath $sandbox) { Remove-Item -LiteralPath $sandbox -Recurse -Force }
 }

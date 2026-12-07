@@ -417,8 +417,10 @@ a failure can leave earlier writes in place. See
 [setup details and secret names](infra/README.md#bootstrap) before running.
 
 `-GitHub` sets `LINUX_AZURE_CLIENT_ID`, `LINUX_AZURE_TENANT_ID`,
-`LINUX_AZURE_SUBSCRIPTION_ID` and `LINUX_DEPLOYMENT_CONFIG`. The latter contains
-non-confidential deployment parameters, not the runtime secrets.
+`LINUX_AZURE_SUBSCRIPTION_ID` and `LINUX_DEPLOYMENT_CONFIG` as both Actions and
+Dependabot repository secrets. The latter contains non-confidential deployment
+parameters, not the runtime secrets. Dependabot pull requests still require
+approval in the `dev` environment before deployment.
 
 #### 5. Preview and deploy
 
