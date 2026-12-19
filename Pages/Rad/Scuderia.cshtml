@@ -57,9 +57,11 @@
                                             <a asp-page="/Fotos/NewFotoLink" asp-page-handler="changelink" asp-route-documentid="@link.Id" class="btn btn-sm btn-outline-secondary">
                                                 <span class="fi-pencil" title="Ändern" aria-hidden="true"></span>
                                             </a>
-                                            <a asp-page-handler="deletelink" asp-route-documentid="@link.Id" class="btn btn-sm btn-outline-secondary">
-                                                <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                                            </a>
+                                            <form method="post" asp-page-handler="deletelink" asp-route-documentid="@link.Id">
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen">
+                                                    <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
+                                                </button>
+                                            </form>
                                         }
                                     </div>
                                     <small class="text-muted">@link.Date.ToString("dd.MM.yyyy")</small>

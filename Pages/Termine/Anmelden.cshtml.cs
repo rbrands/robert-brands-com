@@ -67,9 +67,10 @@ namespace robert_brands_com.Pages.Termine
 
             return Page();
         }
-        // only on page level [Authorize(Policy = KnownRoles.PolicyIsCalendarCoordinator)]
         public async Task<IActionResult> OnGetChangeAsync(string documentid, string registrationid)
         {
+            if (!User.IsInAnyRole(KnownRoles.CalendarCoordinatorRoles))
+                return Forbid();
             if (String.IsNullOrEmpty(documentid) || String.IsNullOrEmpty(registrationid))
             {
                 return new NotFoundResult();
@@ -175,6 +176,8 @@ namespace robert_brands_com.Pages.Termine
                     }
                 }
                 List<Member> members = (ReferencedCalendarItem.Members != null) ? new List<Member>(ReferencedCalendarItem.Members) : new List<Member>();
+                if (!User.IsInAnyRole(KnownRoles.CalendarCoordinatorRoles))
+                    NewMember.UniqueId = Guid.NewGuid().ToString();
                 members.RemoveAll(c => c.UniqueId == NewMember.UniqueId);
                 members.Add(NewMember);
                 ReferencedCalendarItem.Members = members.OrderBy(m => m.RegistrationDate).ToArray();

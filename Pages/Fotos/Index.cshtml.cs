@@ -66,9 +66,10 @@ namespace robert_brands_com.Pages.Fotos
 
             }
         }
-        // only on Page level [Authorize(KnownRoles.Admin)]
-        public async Task<IActionResult> OnGetDeleteLinkAsync(string documentid)
+        public async Task<IActionResult> OnPostDeleteLinkAsync(string documentid)
         {
+            if (!User.IsInRole(KnownRoles.Admin))
+                return Forbid();
             if (String.IsNullOrEmpty(documentid))
             {
                 return new NotFoundResult();
@@ -78,9 +79,10 @@ namespace robert_brands_com.Pages.Fotos
 
             return RedirectToPage();
         }
-        // only on page level [Authorize(KnownRoles.Admin)]
-        public async Task<IActionResult> OnGetDeleteContentItemAsync(string documentid, string contentitemid)
+        public async Task<IActionResult> OnPostDeleteContentItemAsync(string documentid, string contentitemid)
         {
+            if (!User.IsInRole(KnownRoles.Admin))
+                return Forbid();
             CommentedLinkItem linktItem = await repository.GetDocument(documentid);
             if (linktItem == null)
             {

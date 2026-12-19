@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Security.Claims;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -37,9 +38,10 @@ namespace robert_brands_com.Pages.Rad
             }
 
         }
-        // only on page level [Authorize(KnownRoles.Admin)]
-        public async Task<IActionResult> OnGetDeleteLinkAsync(string documentid)
+        public async Task<IActionResult> OnPostDeleteLinkAsync(string documentid)
         {
+            if (!User.IsInRole(KnownRoles.Admin))
+                return Forbid();
             await repository.DeleteDocumentAsync(documentid);
             ViewData["Message"] = "Eintrag gelöscht";
 

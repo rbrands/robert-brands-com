@@ -104,9 +104,11 @@
                                                 <a asp-page="/Rad/NewTrackLink" asp-page-handler="changelink" asp-route-documentid="@track.Id" class="btn btn-sm btn-outline-secondary">
                                                     <span class="fi-pencil" title="Ändern" aria-hidden="true"></span>
                                                 </a>
-                                                <a asp-page-handler="deletelink" asp-route-documentid="@track.Id" class="btn btn-sm btn-outline-secondary">
-                                                    <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                                                </a>
+                                                <form method="post" asp-page-handler="deletelink" asp-route-documentid="@track.Id">
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen">
+                                                        <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
+                                                    </button>
+                                                </form>
                                             }
                                         </div>
                                     </div>

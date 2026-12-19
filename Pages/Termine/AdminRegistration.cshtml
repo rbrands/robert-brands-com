@@ -39,9 +39,9 @@
                                         <td>@key.Key</td>
                                         <td>@key.Description</td>
                                         <td>
-                                            <a asp-page-handler="deleteregistrationkey" asp-route-documentid="@Model.ReferencedCalenderItem.Id" asp-route-registrationkeyid="@key.UniqueId" class="btn btn-sm btn-outline-secondary">
-                                                <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                                            </a>
+                                            <form method="post" asp-page-handler="deleteregistrationkey" asp-route-documentid="@Model.ReferencedCalenderItem.Id" asp-route-registrationkeyid="@key.UniqueId">
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen"><span class="fi-trash" title="Löschen" aria-hidden="true"></span></button>
+                                            </form>
                                         </td>
                                         <td>
                                             <a asp-page="Anmelden" asp-route-permalink="@Model.ReferencedCalenderItem.UrlTitle" asp-route-registrationkey="@key.Key">Link</a>
@@ -105,9 +105,9 @@
                                         <a asp-page="Anmelden" asp-page-handler="change" asp-route-documentid="@Model.ReferencedCalenderItem.Id" asp-route-registrationid="@member.UniqueId" class="btn btn-sm btn-outline-secondary">
                                             <span class="fi-pencil" title="Ändern" aria-hidden="true"></span>
                                         </a>
-                                        <a asp-page-handler="delete" asp-route-documentid="@Model.ReferencedCalenderItem.Id" asp-route-memberid="@member.UniqueId" class="btn btn-sm btn-outline-secondary">
-                                            <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                                        </a>
+                                        <form method="post" asp-page-handler="delete" asp-route-documentid="@Model.ReferencedCalenderItem.Id" asp-route-memberid="@member.UniqueId">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen"><span class="fi-trash" title="Löschen" aria-hidden="true"></span></button>
+                                        </form>
                                     }
                                 </div>
                             </div>

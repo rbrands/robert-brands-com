@@ -84,17 +84,19 @@ namespace robert_brands_com.Pages.Termine
             }
             return Page();
         }
-        // only on page level [Authorize(Policy = KnownRoles.PolicyIsCalendarCoordinator)]
-        public async Task<IActionResult> OnGetDeleteAsync(string documentid)
+        public async Task<IActionResult> OnPostDeleteAsync(string documentid)
         {
+            if (!User.IsInAnyRole(KnownRoles.CalendarCoordinatorRoles))
+                return Forbid();
             await _calendarRepository.DeleteDocumentAsync(documentid);
             ViewData["Message"] = "Eintrag gelöscht";
 
             return RedirectToPage();
         }
-        // only on page level [Authorize(Policy = KnownRoles.PolicyIsCalendarCoordinator)]
-        public async Task<IActionResult> OnGetDeleteContentItemAsync(string documentid, string contentitemid)
+        public async Task<IActionResult> OnPostDeleteContentItemAsync(string documentid, string contentitemid)
         {
+            if (!User.IsInAnyRole(KnownRoles.CalendarCoordinatorRoles))
+                return Forbid();
             CalendarItem calendarItem = await _calendarRepository.GetDocument(documentid);
             if (calendarItem == null)
             {

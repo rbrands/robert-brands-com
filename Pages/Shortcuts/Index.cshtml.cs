@@ -25,7 +25,7 @@ namespace robert_brands_com.Pages.Shortcuts
         {
             Shortcuts = await repository.GetDocuments();
         }
-        public async Task<IActionResult> OnGetDeleteAsync(string category, string nickname)
+        public async Task<IActionResult> OnPostDeleteAsync(string category, string nickname)
         {
             Shortcut shortcut = (await repository.GetDocuments(s => s.Category == category && s.Nickname == nickname)).FirstOrDefault();
             if (null != shortcut)

@@ -32,12 +32,32 @@ namespace robert_brands_com.Controllers
             csvData.WriteLine("{0};{1};{2};{3};{4}", "Name", "E-Mail", "Participants", "Registration date", "Remark");
             foreach (Member m in registratedMembers)
             {
-                csvData.WriteLine("{0};{1};{2};{3};{4}", m.Name, m.EMail, m.Count, m.RegistrationDate, m.Remark);
+                csvData.WriteLine("{0};{1};{2};{3};{4}",
+                    CsvCell(m.Name), CsvCell(m.EMail), m.Count,
+                    CsvCell(m.RegistrationDate.ToString()), CsvCell(m.Remark));
             }
             DateTime dateForFilename = calendarItem.StartDate;
             string fileName = String.Format("{0:yyyy}-{1:MM}-{2:dd}{3}.csv", dateForFilename, dateForFilename, dateForFilename, calendarItem.Title);
             return File(new System.Text.UTF8Encoding().GetBytes(csvData.ToString()), "text/csv", fileName);
         }
+
+        private static string CsvCell(string value)
+        {
+            value ??= string.Empty;
+            int start = 0;
+            bool hasLeadingControl = false;
+            while (start < value.Length && (char.IsWhiteSpace(value[start]) || char.IsControl(value[start])))
+            {
+                hasLeadingControl |= char.IsControl(value[start]);
+                start++;
+            }
+            if (hasLeadingControl || (start < value.Length && "=+-@".Contains(value[start])))
+            {
+                value = "'" + value;
+            }
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+
         [AllowAnonymous]
         public async Task<IActionResult> ExportICal(string calendarItemId)
         {
