@@ -128,9 +128,10 @@ namespace robert_brands_com.Pages.Blog
             }
         }
 
-        // only on page level [Authorize(Policy = KnownRoles.PolicyIsBlogAuthor)]
-        public async Task<IActionResult> OnGetDeleteArticleAsync(string documentid)
+        public async Task<IActionResult> OnPostDeleteArticleAsync(string documentid)
         {
+            if (!User.IsInAnyRole(KnownRoles.BlogAuthorRoles))
+                return Forbid();
             if (String.IsNullOrEmpty(documentid))
             {
                 return new NotFoundResult();

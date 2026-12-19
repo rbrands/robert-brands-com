@@ -75,7 +75,7 @@ namespace robert_brands_com.Pages.Termine
             }
         }
 
-        public async Task<IActionResult> OnGetDeleteAsync(string documentid, string memberid)
+        public async Task<IActionResult> OnPostDeleteAsync(string documentid, string memberid)
         {
             if (String.IsNullOrEmpty(documentid))
             {
@@ -92,7 +92,7 @@ namespace robert_brands_com.Pages.Termine
             await _calendarRepository.UpsertDocument(ReferencedCalenderItem);
             return RedirectToPage(new { documentid = ReferencedCalenderItem.Id });
         }
-        public async Task<IActionResult> OnGetDeleteRegistrationKeyAsync(string documentid, string registrationkeyid)
+        public async Task<IActionResult> OnPostDeleteRegistrationKeyAsync(string documentid, string registrationkeyid)
         {
             if (String.IsNullOrEmpty(documentid))
             {

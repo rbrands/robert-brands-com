@@ -53,9 +53,10 @@ namespace robert_brands_com.Pages.Fotos
             CommentedLinks = documents.OrderByDescending(d => d.Date);
             return Page();
         }
-        // only on page level [Authorize(KnownRoles.Admin)]
-        public async Task<IActionResult> OnGetDeleteLinkAsync(string documentid)
+        public async Task<IActionResult> OnPostDeleteLinkAsync(string documentid)
         {
+            if (!User.IsInRole(KnownRoles.Admin))
+                return Forbid();
             if (String.IsNullOrEmpty(documentid))
             {
                 return new NotFoundResult();

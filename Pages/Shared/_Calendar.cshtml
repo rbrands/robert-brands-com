@@ -38,9 +38,11 @@
                                     <a asp-page="AdminRegistration" asp-route-documentid="@calendarItem.Id" class="btn btn-sm btn-outline-secondary">
                                         <span class="fi-people" title="Anmeldungen" aria-hidden="true"></span>
                                     </a>
-                                    <a asp-page-handler="delete" asp-route-documentid="@calendarItem.Id" class="btn btn-sm btn-outline-secondary">
-                                        <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                                    </a>
+                                    <form method="post" asp-page-handler="delete" asp-route-documentid="@calendarItem.Id">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen">
+                                            <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
+                                        </button>
+                                    </form>
                                 }
                             </div>
                         </div>

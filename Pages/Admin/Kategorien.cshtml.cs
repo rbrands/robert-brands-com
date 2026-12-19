@@ -25,7 +25,7 @@ namespace robert_brands_com.Pages.Admin
         {
             CategoryList = await repository.GetDocuments();
         }
-        public async Task<IActionResult> OnGetDeleteAsync(string documentid)
+        public async Task<IActionResult> OnPostDeleteAsync(string documentid)
         {
             await repository.DeleteDocumentAsync(documentid);
             ViewData["Message"] = "Eintrag gelöscht";

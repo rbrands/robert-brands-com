@@ -29,7 +29,9 @@
                         <tr>
                             <td>
                                 <a class="btn btn-outline-dark" asp-page="NewCategory" asp-page-handler="changecategory" asp-route-documentid="@c.Id">Ändern</a>
-                                <a class="btn btn-outline-dark" asp-page-handler="delete" asp-route-documentid="@c.Id">Löschen</a>
+                                <form method="post" asp-page-handler="delete" asp-route-documentid="@c.Id" class="d-inline">
+                                    <button class="btn btn-outline-dark" type="submit">Löschen</button>
+                                </form>
                             </td>
                             <td>@c.ListName</td>
                             <td>@c.Category</td>

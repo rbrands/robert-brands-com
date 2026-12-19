@@ -40,7 +40,7 @@
                     <div class="lead my-3">
                         @Html.Raw(Model.HeadlineArticle.Summary)
                     </div>
-                    <p class="lead mb-0">
+                    <div class="lead mb-0">
                         @if ((await AuthorizationService.AuthorizeAsync(User, KnownRoles.PolicyIsBlogAuthor)).Succeeded)
                         {
                             <a asp-page="NewArticle" asp-page-handler="customized" asp-route-documentid="@Model.HeadlineArticle.Id"
@@ -56,9 +56,9 @@
                                class="btn btn-sm btn-outline-secondary">
                                 <span class="fi-pencil" title="Ändern" aria-hidden="true"></span>
                             </a>
-                            <a asp-page-handler="deletearticle" asp-route-documentid="@Model.HeadlineArticle.Id" class="btn btn-sm btn-outline-secondary">
-                                <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                            </a>
+                            <form method="post" asp-page-handler="deletearticle" asp-route-documentid="@Model.HeadlineArticle.Id" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen"><span class="fi-trash" title="Löschen" aria-hidden="true"></span></button>
+                            </form>
                             <a asp-page="/Blog/NewArticle" asp-page-handler="customized" asp-route-callingpage="/Blog/Index" asp-route-listname="Blog" asp-route-titlelink="true" asp-route-link="true" asp-route-summary="true" asp-route-tags="true" asp-route-featuredenabled="true" asp-route-image="true" asp-route-nickname="true" asp-route-timetolive="2678400" class="btn btn-sm btn-outline-secondary">
                                 Neuer Artikel
                             </a>
@@ -68,7 +68,7 @@
                         {
                             <a asp-page="Artikel" asp-route-permalink="@Model.HeadlineArticle.UrlTitle">Weiter lesen ...</a>
                         }
-                    </p>
+                    </div>
                 </div>
                 <div class="col">
                     @if (!String.IsNullOrEmpty(Model.HeadlineArticle.ImageLink))
@@ -125,9 +125,9 @@
                                        class="btn btn-sm btn-outline-secondary">
                                         <span class="fi-pencil" title="Ändern" aria-hidden="true"></span>
                                     </a>
-                                    <a asp-page-handler="deletearticle" asp-route-documentid="@Model.SideFeaturedArticle_1.Id" class="btn btn-sm btn-outline-secondary">
-                                        <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                                    </a>
+                                    <form method="post" asp-page-handler="deletearticle" asp-route-documentid="@Model.SideFeaturedArticle_1.Id">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen"><span class="fi-trash" title="Löschen" aria-hidden="true"></span></button>
+                                    </form>
                                 }
                                 @if (!String.IsNullOrEmpty(Model.SideFeaturedArticle_1.UrlTitle))
                                 {
@@ -187,9 +187,9 @@
                                        class="btn btn-sm btn-outline-secondary">
                                         <span class="fi-pencil" title="Ändern" aria-hidden="true"></span>
                                     </a>
-                                    <a asp-page-handler="deletearticle" asp-route-documentid="@Model.SideFeaturedArticle_2.Id" class="btn btn-sm btn-outline-secondary">
-                                        <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                                    </a>
+                                    <form method="post" asp-page-handler="deletearticle" asp-route-documentid="@Model.SideFeaturedArticle_2.Id">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen"><span class="fi-trash" title="Löschen" aria-hidden="true"></span></button>
+                                    </form>
                                 }
                                 @if (!String.IsNullOrEmpty(Model.SideFeaturedArticle_2.UrlTitle))
                                 {
@@ -251,9 +251,9 @@
                                    class="btn btn-sm btn-outline-secondary">
                                     <span class="fi-pencil" title="Ändern" aria-hidden="true"></span>
                                 </a>
-                                <a asp-page-handler="deletearticle" asp-route-documentid="@article.Id" class="btn btn-sm btn-outline-secondary">
-                                    <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-                                </a>
+                                <form method="post" asp-page-handler="deletearticle" asp-route-documentid="@article.Id">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen"><span class="fi-trash" title="Löschen" aria-hidden="true"></span></button>
+                                </form>
                             }
                             @if (!String.IsNullOrEmpty(article.UrlTitle))
                             {

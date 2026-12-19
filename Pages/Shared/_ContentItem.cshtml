@@ -64,9 +64,11 @@
             <a asp-page="EditContentItem" asp-route-documentid="@Model.ReferenceId" asp-route-contentitemid="@Model.UniqueId" class="btn btn-sm btn-outline-secondary">
                 <span class="fi-pencil" title="Ändern" aria-hidden="true"></span>
             </a>
-            <a asp-page-handler="deletecontentitem" asp-route-documentid="@Model.ReferenceId" asp-route-contentitemid="@Model.UniqueId" class="btn btn-sm btn-outline-secondary">
-                <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
-            </a>
+            <form method="post" asp-page-handler="deletecontentitem" asp-route-documentid="@Model.ReferenceId" asp-route-contentitemid="@Model.UniqueId" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Löschen">
+                    <span class="fi-trash" title="Löschen" aria-hidden="true"></span>
+                </button>
+            </form>
             <small class="text-muted">@Model.SortOrder</small>
         }
     </div>
