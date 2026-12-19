@@ -29,6 +29,41 @@ namespace robert_brands_com.Tests;
 public sealed class ModernizationTests
 {
     [Theory]
+    [InlineData("/Error", HttpStatusCode.OK)]
+    [InlineData("/Blog/Artikel/probe.php", HttpStatusCode.NotFound)]
+    [InlineData("/wp-admin/setup.php", HttpStatusCode.NotFound)]
+    public async Task ProbeRoutesWithoutUserAgentDoNotReturnServerErrors(
+        string path, HttpStatusCode expected)
+    {
+        using var factory = new AppFactory();
+        using var client = factory.CreateClient(new()
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = true
+        });
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RejectedUserAgentReturnsNotFound()
+    {
+        using var factory = new AppFactory();
+        using var client = factory.CreateClient(new()
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Ubuntu/10");
+
+        var response = await client.GetAsync("/Error");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
     [InlineData("/Blog/Artikel/test/en", "/Blog/Artikel/test")]
     [InlineData("/Termine/test/fr", "/Termine/test")]
     [InlineData("/Termine/Index/test/es", "/Termine/Index/test")]

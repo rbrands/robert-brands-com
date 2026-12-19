@@ -1,9 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Mvc;
 
 
@@ -13,7 +10,7 @@ namespace robert_brands_com.Filter
     public class RejectFilter : IAsyncPageFilter
     {
         // List of rejected clients
-        private string[] _rejectedClients =
+        private readonly string[] _rejectedClients =
         {
             "Ubuntu/10",
             "Mozilla/5.0 (X11; U; Linux amd64; rv:5.0) Gecko/20100101 Firefox/5.0 (Debian)",
@@ -38,18 +35,16 @@ namespace robert_brands_com.Filter
                                            PageHandlerExecutionDelegate next)
         {
             // Check user agent
-            string userAgent = context.HttpContext.Request.Headers["User-Agent"];
+            string userAgent = context.HttpContext.Request.Headers.UserAgent.ToString();
             foreach (string client in _rejectedClients)
             {
-                if (userAgent.Contains(client))
+                if (userAgent.Contains(client, StringComparison.Ordinal))
                 {
                     context.Result = new NotFoundResult();
-                    await Task.CompletedTask;
-                    break;
+                    return;
                 }
             }
             await next.Invoke();
-
         }
     }
 }
