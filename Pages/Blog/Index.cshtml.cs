@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Configuration;
 using robert_brands_com.Models;
 using robert_brands_com.Repositories;
 
@@ -17,6 +18,7 @@ namespace robert_brands_com.Pages.Blog
         const string Blog = "Blog";
         private ICosmosDBRepository<Article> repository;
         private ICosmosDBRepository<ArticleTag> tagsRepository;
+        private IConfiguration configuration;
         public Article HeadlineArticle { get; set; }
         public Article SideFeaturedArticle_1 { get; set; }
         public Article SideFeaturedArticle_2 { get; set; }
@@ -25,10 +27,11 @@ namespace robert_brands_com.Pages.Blog
         public string Tag { get; private set; }
         public string ContinuationToken { get; set; }
 
-        public IndexModel(ICosmosDBRepository<Article> repositoryService, ICosmosDBRepository<ArticleTag> tagService, IActivityLog activityLogRepository) : base(activityLogRepository, "Blog")
+        public IndexModel(ICosmosDBRepository<Article> repositoryService, ICosmosDBRepository<ArticleTag> tagService, IActivityLog activityLogRepository, IConfiguration configuration) : base(activityLogRepository, "Blog")
         {
             this.repository = repositoryService;
             this.tagsRepository = tagService;
+            this.configuration = configuration;
         }
 
         public async Task OnGetAsync(string tag = null)
@@ -136,6 +139,14 @@ namespace robert_brands_com.Pages.Blog
             {
                 return new NotFoundResult();
             }
+            Article article = await repository.GetDocument(documentid);
+            if (article == null)
+                return new NotFoundResult();
+            string writeAccess = String.IsNullOrWhiteSpace(article.ListName)
+                ? null
+                : configuration.GetSection("NewsConfig:" + article.ListName).Get<NewsConfig>()?.WriteAccess;
+            if (String.IsNullOrWhiteSpace(writeAccess) || !User.IsInAnyRole(writeAccess.Split(',')))
+                return Forbid();
             await repository.DeleteDocumentAsync(documentid);
             ViewData["Message"] = "Eintrag gelöscht";
 

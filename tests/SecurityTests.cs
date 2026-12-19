@@ -64,6 +64,49 @@ public sealed class SecurityTests
         Assert.Contains(article, factory.Repository<Article>().Items);
     }
 
+    [Theory]
+    [InlineData("User", "Blog", "Admin", HttpStatusCode.Forbidden)]
+    [InlineData("Admin", "Blog", "Admin", HttpStatusCode.Redirect)]
+    [InlineData("User", "Other", "Admin", HttpStatusCode.Forbidden)]
+    [InlineData("Admin", "Other", "User", HttpStatusCode.Forbidden)]
+    [InlineData("User", "Other", "Admin,User", HttpStatusCode.Redirect)]
+    [InlineData("Admin", "Other", null, HttpStatusCode.Forbidden)]
+    [InlineData("Admin", "Other", "", HttpStatusCode.Forbidden)]
+    [InlineData("Admin", null, null, HttpStatusCode.Forbidden)]
+    public async Task BlogDeletionRequiresTargetListWriteAccess(string role, string listName, string writeAccess, HttpStatusCode expected)
+    {
+        using var factory = new AppFactory();
+        if (listName != null && writeAccess != null)
+            factory.Overrides[$"NewsConfig:{listName}:WriteAccess"] = writeAccess;
+        using var client = factory.CreateSiteClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", role);
+        factory.Repository<CalendarItem>().Items.Add(Calendar());
+        var article = new Article { Id = "article", ListName = listName, Title = "Test" };
+        factory.Repository<Article>().Items.Add(article);
+        var token = await GetToken(client, "/Termine/Anmelden/test");
+
+        var response = await Post(client, "/Blog/Index?handler=deletearticle&documentid=article", token);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(expected != HttpStatusCode.Redirect, factory.Repository<Article>().Items.Contains(article));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("missing")]
+    public async Task BlogDeletionReturnsNotFoundForMissingArticle(string documentId)
+    {
+        using var factory = new AppFactory();
+        using var client = factory.CreateSiteClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "Admin");
+        factory.Repository<CalendarItem>().Items.Add(Calendar());
+        var token = await GetToken(client, "/Termine/Anmelden/test");
+
+        var response = await Post(client, $"/Blog/Index?handler=deletearticle&documentid={documentId}", token);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     [Fact]
     public async Task CalendarDeletionRequiresPostAndAntiforgeryToken()
     {
