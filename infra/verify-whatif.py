@@ -47,7 +47,7 @@ def verify(config, subscription, result, phase, principal_ids=None):
     certificate_root = (root + config["appResourceGroupName"] + "/providers/Microsoft.Web/certificates/").lower()
     ignored_certificates = {
         certificate_root + f"{domain}-{config['appName']}".lower()
-        for domain in ("robert-brands.com", "www.robert-brands.com")
+        for domain in ("robert-brands.com", "www.robert-brands.com", "www.robert-brands.de")
     }
     for change in changes:
         kind = change["changeType"].lower()
@@ -62,7 +62,7 @@ def verify(config, subscription, result, phase, principal_ids=None):
             print(f"ignore existing app or storage resource: {resource}")
             continue
         if kind not in {"create", "modify"}:
-            raise ValueError(f"Unsafe change type: {kind}")
+            raise ValueError(f"Unsafe change type: {kind}: {resource}")
         allowed_app = phase == "app" and resource in allowed_sites
         allowed_storage = phase == "app" and resource in storage_resources
         allowed_storage_role = phase == "roles" and bool(re.fullmatch(

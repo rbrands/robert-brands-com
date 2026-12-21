@@ -153,9 +153,10 @@ not actual Key Vault, Cosmos or Blob Storage data access.
 
 Each phase uses a resource-group deployment, repeats validation and what-if
 before applying, and rejects resource deletes, unexpected changes, unsupported
-or unresolved results. Both phases allow `Ignore` only for the two existing
+or unresolved results. Both phases allow `Ignore` only for the three existing
 managed certificates named `robert-brands.com-<appName>` and
-`www.robert-brands.com-<appName>` in the app resource group. Certificate
+`www.robert-brands.com-<appName>` and `www.robert-brands.de-<appName>`
+in the app resource group. Certificate
 creation, modification and deletion remain blocked. During the roles phase,
 `Ignore` is also allowed for the exact owned app, slot and Markdown storage
 resource IDs, which that phase does not deploy; other ignored resources are rejected.
