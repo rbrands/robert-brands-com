@@ -6,6 +6,10 @@ $oldMarker = $env:SETUP_TEST_MARKER
 $oldGhArgs = $env:SETUP_TEST_GH_ARGS
 $oldGhValues = $env:SETUP_TEST_GH_VALUES
 $oldGhFailDependabot = $env:SETUP_TEST_GH_FAIL_DEPENDABOT
+$oldOpCalls = $env:SETUP_TEST_OP_CALLS
+$oldOpFail = $env:SETUP_TEST_OP_FAIL
+$oldSecretValues = $env:SETUP_TEST_SECRET_VALUES
+$oldVaultValues = $env:SETUP_TEST_VAULT_VALUES
 $engine = (Get-Process -Id $PID).Path
 try {
     $null = New-Item -ItemType Directory -Path $sandbox
@@ -187,6 +191,113 @@ exit /b 0
         $params -notmatch "param useAzureAdClientSecret = false") {
         throw 'Generated parameters must not contain runtime secrets.'
     }
+
+    $env:SETUP_TEST_OP_CALLS = Join-Path $sandbox 'op-calls'
+    $env:SETUP_TEST_SECRET_VALUES = Join-Path $sandbox 'user-secret-values'
+    $env:SETUP_TEST_VAULT_VALUES = Join-Path $sandbox 'vault-values'
+    @'
+@echo off
+echo %2>> "%SETUP_TEST_OP_CALLS%"
+if "%SETUP_TEST_OP_FAIL%"=="1" (
+  echo synthetic-secret-marker >&2
+  exit /b 9
+)
+if "%SETUP_TEST_OP_FAIL%"=="empty" exit /b 0
+if "%2"=="op://Developer/site/recaptcha" echo resolved-recaptcha
+if "%2"=="op://Developer/site/tinymce" echo resolved-tinymce
+if "%2"=="op://Developer/site/client" echo resolved-client
+if "%2"=="op://Developer/site/insights" echo resolved-insights
+exit /b 0
+'@ | Set-Content -LiteralPath (Join-Path $sandbox 'bin\op.cmd')
+    @'
+@echo off
+set /p "value="
+echo %value%> "%SETUP_TEST_SECRET_VALUES%"
+exit /b 0
+'@ | Set-Content -LiteralPath (Join-Path $sandbox 'bin\dotnet.cmd')
+    @'
+@echo off
+if "%1 %2"=="keyvault show" (
+  echo {"id":"/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/central/providers/Microsoft.KeyVault/vaults/example-vault"}
+  exit /b 0
+)
+:next
+if "%1"=="" exit /b 9
+if "%1"=="--file" (
+  set /p "value="<"%2"
+  goto record
+)
+shift
+goto next
+:record
+echo %value%>> "%SETUP_TEST_VAULT_VALUES%"
+exit /b 0
+'@ | Set-Content -LiteralPath (Join-Path $sandbox 'bin\az.cmd')
+    $referenceConfig = $config.Replace("'synthetic-secret-marker'", "'op://Developer/site/recaptcha'").
+        Replace("'synthetic-tinymce-marker'", "'op://Developer/site/tinymce'").
+        Replace("AzureAdClientSecret = ''", "AzureAdClientSecret = 'op://Developer/site/client'").
+        Replace("LocalInsightsConnectionString = ''", "LocalInsightsConnectionString = 'op://Developer/site/insights'")
+    Set-Content -LiteralPath $configFile -Value $referenceConfig
+
+    $output = & $engine -NoProfile -File $setup -All -WhatIf 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0 -or (Test-Path $env:SETUP_TEST_OP_CALLS) -or $output -match 'resolved-') {
+        throw 'WhatIf must not resolve or reveal 1Password secrets.'
+    }
+
+    $output = & $engine -NoProfile -File $setup -Secrets -KeyVault 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0 -or $output -match 'resolved-') {
+        throw "1Password setup failed or revealed a secret: $output"
+    }
+    $localSecrets = Get-Content -LiteralPath $env:SETUP_TEST_SECRET_VALUES -Raw | ConvertFrom-Json
+    $vaultSecrets = @(Get-Content -LiteralPath $env:SETUP_TEST_VAULT_VALUES)
+    if ($localSecrets.'RecaptchaSettings:SecretKey' -ne 'resolved-recaptcha' -or
+        $localSecrets.'TinyMCE:ApiKey' -ne 'resolved-tinymce' -or
+        $localSecrets.'AzureAd:ClientSecret' -ne 'resolved-client' -or
+        $localSecrets.'ApplicationInsights:ConnectionString' -ne 'resolved-insights' -or
+        ($vaultSecrets -join ',') -ne 'resolved-recaptcha,resolved-tinymce,resolved-client' -or
+        @(Get-Content -LiteralPath $env:SETUP_TEST_OP_CALLS).Count -ne 4) {
+        throw 'Resolved 1Password values must reach the selected targets exactly once.'
+    }
+
+    Remove-Item -LiteralPath $env:SETUP_TEST_OP_CALLS, $env:SETUP_TEST_SECRET_VALUES, $env:SETUP_TEST_VAULT_VALUES
+    $env:SETUP_TEST_OP_FAIL = '1'
+    $ErrorActionPreference = 'Continue'
+    $output = & $engine -NoProfile -File $setup -Secrets -KeyVault 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -eq 0 -or $output -notmatch 'RecaptchaSecretKey' -or
+        $output -match 'synthetic-secret-marker|op://Developer' -or
+        (Test-Path $env:SETUP_TEST_SECRET_VALUES) -or (Test-Path $env:SETUP_TEST_VAULT_VALUES)) {
+        throw '1Password failures must stop all writes without revealing native output.'
+    }
+    $env:SETUP_TEST_OP_FAIL = 'empty'
+    $ErrorActionPreference = 'Continue'
+    $output = & $engine -NoProfile -File $setup -Secrets 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -eq 0 -or $output -notmatch 'RecaptchaSecretKey' -or
+        (Test-Path $env:SETUP_TEST_SECRET_VALUES)) {
+        throw 'Empty 1Password results must stop before writes.'
+    }
+    Remove-Item Env:\SETUP_TEST_OP_FAIL
+    Remove-Item -LiteralPath $env:SETUP_TEST_OP_CALLS
+    $output = & $engine -NoProfile -File $setup -Bicep 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0 -or (Test-Path $env:SETUP_TEST_OP_CALLS) -or
+        (Get-Content -LiteralPath $paramFile -Raw) -notmatch 'param useAzureAdClientSecret = true') {
+        throw 'Bicep must use the optional credential flag without resolving 1Password references.'
+    }
+    Set-Content -LiteralPath $configFile -Value ($referenceConfig.Replace("'op://Developer/site/tinymce'", "'literal-tinymce'"))
+    $output = & $engine -NoProfile -File $setup -Secrets 2>&1 | Out-String
+    $localSecrets = Get-Content -LiteralPath $env:SETUP_TEST_SECRET_VALUES -Raw | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or $localSecrets.'TinyMCE:ApiKey' -ne 'literal-tinymce' -or
+        $localSecrets.'RecaptchaSettings:SecretKey' -ne 'resolved-recaptcha') {
+        throw 'Literal values and 1Password references must work together.'
+    }
+    Set-Content -LiteralPath $configFile -Value ($referenceConfig.Replace("'site-key'", "'op://Developer/site/public'"))
+    $ErrorActionPreference = 'Continue'
+    $output = & $engine -NoProfile -File $setup -Bicep -WhatIf 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -eq 0 -or $output -notmatch 'RecaptchaSiteKey') {
+        throw 'Unsupported 1Password references must not reach public deployment settings.'
+    }
     Write-Output 'Setup tests passed.'
 } finally {
     $env:PATH = $oldPath
@@ -194,5 +305,9 @@ exit /b 0
     $env:SETUP_TEST_GH_ARGS = $oldGhArgs
     $env:SETUP_TEST_GH_VALUES = $oldGhValues
     $env:SETUP_TEST_GH_FAIL_DEPENDABOT = $oldGhFailDependabot
+    $env:SETUP_TEST_OP_CALLS = $oldOpCalls
+    $env:SETUP_TEST_OP_FAIL = $oldOpFail
+    $env:SETUP_TEST_SECRET_VALUES = $oldSecretValues
+    $env:SETUP_TEST_VAULT_VALUES = $oldVaultValues
     if (Test-Path -LiteralPath $sandbox) { Remove-Item -LiteralPath $sandbox -Recurse -Force }
 }

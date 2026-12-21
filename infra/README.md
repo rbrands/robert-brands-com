@@ -75,7 +75,7 @@ origin access to trusted proxies when placing another proxy in front of it.
 
 Copy `config.example.ps1` to ignored `config.ps1`. Fill in the placeholders,
 including the independent Cosmos subscription/resource group, explicit GitHub
-repository and the new Linux app name. No secret is read from existing services.
+repository and the new Linux app name. No secret is read from existing Azure services.
 Sign in to Azure CLI and GitHub CLI with appropriate permissions. Preview all
 selected operations first:
 
@@ -100,6 +100,15 @@ local only. Optional `AzureAdClientSecret` is stored in this app's vault secret
 and referenced only if configured; omit it if the existing login needs no secret.
 To remove an obsolete optional secret from a previously configured local setup,
 remove that specific user-secret manually.
+
+For `RecaptchaSecretKey`, `TinyMceApiKey`, `AzureAdClientSecret`, and
+`LocalInsightsConnectionString`, a local `config.ps1` may alternatively contain
+1Password secret references such as `op://Developer/robert-brands.com/RecaptchaSecretKey`.
+Install the 1Password CLI and sign in before running setup. References are read
+only when needed by `-Secrets` or `-KeyVault`, before any selected writes;
+`-WhatIf` checks for the CLI without reading secrets. Literal values remain
+supported. `-Secrets` still stores resolved values unencrypted in .NET user
+secrets; `-KeyVault` writes them to the configured vault.
 
 `-GitHub` sets exactly `LINUX_AZURE_CLIENT_ID`, `LINUX_AZURE_TENANT_ID`,
 `LINUX_AZURE_SUBSCRIPTION_ID`, and `LINUX_DEPLOYMENT_CONFIG` as both Actions and

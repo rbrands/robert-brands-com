@@ -32,6 +32,7 @@ $infraKeys = @(
 $runtimeKeys = @('CosmosEndpoint', 'CosmosDatabaseName', 'CosmosContainerName', 'TenantId',
     'AzureAdClientId', 'AzureAdDomain', 'AzureAdInstance', 'AzureAdCallbackPath',
     'RecaptchaSiteKey', 'RecaptchaSecretKey', 'TinyMceApiKey', 'MarkdownStorageAccountName', 'MarkdownStorageContainerName')
+$secretKeys = @('RecaptchaSecretKey', 'TinyMceApiKey', 'AzureAdClientSecret', 'LocalInsightsConnectionString')
 $required = @()
 if ($Secrets) { $required += $runtimeKeys }
 if ($KeyVault) { $required += @('SubscriptionId', 'CentralResourceGroupName', 'KeyVaultName', 'RecaptchaSecretKey', 'TinyMceApiKey') }
@@ -46,6 +47,11 @@ foreach ($key in ($required | Select-Object -Unique)) {
 foreach ($key in @('AzureAdClientSecret', 'LocalInsightsConnectionString')) {
     if (-not $config.Contains($key)) { $config[$key] = '' }
     if ([string]$config[$key] -match '__[A-Za-z0-9_]+__|<[^>]+>|\r|\n') { throw "Invalid optional configuration: $key" }
+}
+foreach ($key in ($required | Select-Object -Unique)) {
+    if ($key -notin $secretKeys -and ([string]$config[$key]).StartsWith('op://', [StringComparison]::OrdinalIgnoreCase)) {
+        throw "1Password references are not supported for configuration: $key"
+    }
 }
 foreach ($key in @('SubscriptionId', 'CosmosSubscriptionId', 'TenantId', 'AzureAdClientId', 'AzureDeploymentClientId')) {
     if ($required -contains $key) {
@@ -123,6 +129,12 @@ function Invoke-ReadJsonCommand([string]$label, [string]$executable, [string[]]$
     catch { throw "$label returned invalid output." }
 }
 
+$resolveKeys = @()
+if ($Secrets -or $KeyVault) { $resolveKeys += @('RecaptchaSecretKey', 'TinyMceApiKey', 'AzureAdClientSecret') }
+if ($Secrets) { $resolveKeys += 'LocalInsightsConnectionString' }
+$referenceKeys = @($resolveKeys | Where-Object {
+    ([string]$config[$_]).StartsWith('op://', [StringComparison]::OrdinalIgnoreCase)
+})
 if ($Secrets -and -not (Test-Path -LiteralPath (Join-Path $root 'robert-brands-com.csproj') -PathType Leaf)) {
     throw 'The application project required for user secrets was not found.'
 }
@@ -130,6 +142,9 @@ foreach ($tool in @(@{ selected = $Secrets; name = 'dotnet' }, @{ selected = $Ke
     if ($tool.selected -and -not (Get-Command $tool.name -ErrorAction SilentlyContinue)) {
         throw "Required command not found: $($tool.name)"
     }
+}
+if ($referenceKeys.Count -gt 0 -and -not (Get-Command op -ErrorAction SilentlyContinue)) {
+    throw 'Required command not found: op'
 }
 if (-not $WhatIfPreference) {
     if ($KeyVault) {
@@ -140,6 +155,17 @@ if (-not $WhatIfPreference) {
     if ($GitHub) {
         $repository = Invoke-ReadJsonCommand 'GitHub target validation' 'gh' @('repo', 'view', $config.GitHubRepository, '--json', 'nameWithOwner')
         if ([string]$repository.nameWithOwner -ine [string]$config.GitHubRepository) { throw 'GitHub repository does not match the configured target.' }
+    }
+    foreach ($key in $referenceKeys) {
+        try { $result = @(& op read ([string]$config[$key]) --no-newline 2>$null) }
+        catch { throw "1Password could not read configuration: $key. Check the reference and sign in to 1Password." }
+        if ($LASTEXITCODE -ne 0 -or $result.Count -ne 1 -or
+            [string]::IsNullOrWhiteSpace([string]$result[0]) -or
+            [string]$result[0] -match '__[A-Za-z0-9_]+__|<[^>]+>|\r|\n' -or
+            ([string]$result[0]).StartsWith('op://', [StringComparison]::OrdinalIgnoreCase)) {
+            throw "1Password returned an invalid value for configuration: $key. Check the reference and sign in to 1Password."
+        }
+        $config[$key] = [string]$result[0]
     }
 }
 
