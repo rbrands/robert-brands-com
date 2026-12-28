@@ -72,8 +72,7 @@ startup.
 The public route `/cms/freelancer` reads `freelancer.md` from the configured
 private Blob Storage container. Nested routes map to blob paths, so
 `/cms/training/einfuehrung` reads `training/einfuehrung.md`. Path segments
-allow letters, digits, hyphens and underscores; the URL does not include
-`.md`.
+allow letters, digits, hyphens and underscores.
 
 The preferred `Accept-Language` value selects the base language first: for
 `en-US`, the app tries `freelancer.en.md`, then `freelancer.md` if that blob
@@ -83,15 +82,23 @@ use the base language. If the requested language file is missing, the default
 file is used; invalid, empty or repeated `lang` values return HTTP 400. Storage
 access failures are errors, not language fallbacks. An unsupported preferred
 browser language uses the default file.
+As an alternative to `lang`, append a language to the path, for example
+`/cms/freelancer/en` or `/cms/training/einfuehrung/en-US`. A language in the
+path takes precedence over `lang` and the browser language. To preserve
+existing nested URLs, an existing article at the full path takes precedence
+over interpreting its final segment as a language.
 Add `?raw=true` to view the original Markdown as plain text without the site
 layout, for example `/cms/freelancer?lang=en&raw=true`. Language selection and
 fallback work the same way. `raw=false` retains the HTML view; invalid, empty
-or repeated `raw` values return HTTP 400.
+or repeated `raw` values return HTTP 400. Alternatively, use
+`/cms/freelancer.md` or `/cms/freelancer.md/en` for raw Markdown. The `.md`
+suffix requests raw output even when `raw=false` is present.
 CMS HTML pages use their `https://robert-brands.com/cms/...` URL without query
 parameters as their canonical link, including for localized variants. URL path
 case is preserved because blob names are case-sensitive.
 Successful CMS HTML and raw requests are recorded in the existing activity log
-under category `CMS`, using the requested page path without query parameters.
+under category `CMS`, using the article path without language suffix, `.md`, or
+query parameters.
 Markdig's advanced extensions are enabled, single line breaks render as HTML
 line breaks, blockquotes appear as cards, and
 wide tables scroll horizontally on small screens. Table rows whose cells are

@@ -36,6 +36,17 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline, 
     public async Task<IActionResult> OnGetAsync(string path, CancellationToken cancellationToken)
     {
         Response.Headers.Append(HeaderNames.Vary, HeaderNames.AcceptLanguage);
+        var segments = path?.Split('/');
+        string pathLanguage = null;
+        if (segments?.Length > 1)
+            pathLanguage = BaseLanguage(segments[^1]);
+        var articleIndex = pathLanguage == null ? segments?.Length - 1 : segments.Length - 2;
+        var rawPath = articleIndex >= 0 && segments[articleIndex.Value].EndsWith(".md", StringComparison.OrdinalIgnoreCase);
+        if (rawPath)
+        {
+            segments[articleIndex.Value] = segments[articleIndex.Value][..^3];
+            path = string.Join("/", segments);
+        }
         if (string.IsNullOrEmpty(path) || path.Split('/').Any(segment =>
             segment.Length == 0 || segment.Any(character =>
                 !char.IsLetterOrDigit(character) && character != '-' && character != '_')))
@@ -56,16 +67,43 @@ public sealed class IndexModel(IMarkdownStore store, MarkdownPipeline pipeline, 
         {
             language = PreferredLanguage(Request.Headers.AcceptLanguage);
         }
+
+        // A pre-existing nested article takes precedence over an ambiguous language suffix.
+        if (pathLanguage != null && !rawPath)
+        {
+            var nestedContent = await ReadContentAsync(path, language, cancellationToken);
+            if (nestedContent.content != null)
+                return await RenderAsync(path, nestedContent.content, nestedContent.language, raw);
+        }
+        if (pathLanguage != null)
+        {
+            path = string.Join("/", segments[..^1]);
+            language = pathLanguage;
+        }
+        var result = await ReadContentAsync(path, language, cancellationToken);
+        if (result.content == null)
+            return NotFound();
+        return await RenderAsync(path, result.content, result.language, raw || rawPath);
+    }
+
+    private async Task<(string content, string language)> ReadContentAsync(
+        string path, string language, CancellationToken cancellationToken)
+    {
         string content = null;
         if (language != null)
         {
             content = await store.ReadAsync($"{path}.{language}.md", cancellationToken);
             if (content != null)
-                Language = language;
+                return (content, language);
         }
         content ??= await store.ReadAsync($"{path}.md", cancellationToken);
-        if (content == null)
-            return NotFound();
+        return (content, null);
+    }
+
+    private async Task<IActionResult> RenderAsync(
+        string path, string content, string language, bool raw)
+    {
+        Language = language;
         if (Language != null)
             Response.Headers.ContentLanguage = Language;
         if (raw)
