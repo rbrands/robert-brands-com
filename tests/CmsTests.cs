@@ -58,6 +58,8 @@ public sealed class CmsTests
     [Theory]
     [InlineData("/cms/training/page?lang=en", false)]
     [InlineData("/cms/training/page?lang=en&raw=true", true)]
+    [InlineData("/cms/training/page/en", false)]
+    [InlineData("/cms/training/page.md/en", true)]
     public async Task SuccessfulRequestsLogTheCmsPath(string url, bool authenticated)
     {
         var store = new TestMarkdownStore { Files = { ["training/page.en.md"] = "# English" } };
@@ -386,6 +388,93 @@ public sealed class CmsTests
         Assert.Contains("English", await response.Content.ReadAsStringAsync());
         Assert.Equal(new[] { "training/page.en.md" }, store.Requests);
         Assert.Contains("en", response.Content.Headers.ContentLanguage);
+    }
+
+    [Theory]
+    [InlineData("/cms/training/page/en?lang=de", false)]
+    [InlineData("/cms/training/page/EN-us", false)]
+    [InlineData("/cms/training/page.md/en?lang=de&raw=false", true)]
+    [InlineData("/cms/training/page.md?lang=en", true)]
+    public async Task PathLanguageAndMarkdownSuffixSelectContent(string url, bool raw)
+    {
+        const string markdown = "# English\n\n**bold**";
+        var store = new TestMarkdownStore
+        {
+            Files = { ["training/page.en.md"] = markdown, ["training/page.de.md"] = "# Deutsch" }
+        };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "de");
+
+        var response = await client.GetAsync(url);
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("en", response.Content.Headers.ContentLanguage);
+        Assert.Equal(raw ? "text/plain" : "text/html", response.Content.Headers.ContentType?.MediaType);
+        if (raw)
+        {
+            Assert.Equal(markdown, body);
+            Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        }
+        else
+        {
+            Assert.Contains("<strong>bold</strong>", body);
+            Assert.Contains("href=\"https://robert-brands.com/cms/training/page\"", body);
+        }
+    }
+
+    [Fact]
+    public async Task ExistingNestedArticleTakesPrecedenceOverLanguageSuffix()
+    {
+        var store = new TestMarkdownStore
+        {
+            Files = { ["page/en.md"] = "# Nested", ["page.en.md"] = "# English" }
+        };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+
+        var response = await client.GetAsync("/cms/page/en");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Nested", await response.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "page/en.md" }, store.Requests);
+    }
+
+    [Theory]
+    [InlineData("/cms/page/en")]
+    [InlineData("/cms/page.md/en")]
+    public async Task MissingPathLanguageFallsBackToDefault(string url)
+    {
+        var store = new TestMarkdownStore { Files = { ["page.md"] = "# Default", ["page.de.md"] = "# Deutsch" } };
+        using var root = new AppFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IMarkdownStore>();
+            services.AddSingleton<IMarkdownStore>(store);
+        }));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CmsTests/1.0");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "de");
+
+        var response = await client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Default", await response.Content.ReadAsStringAsync());
+        Assert.Empty(response.Content.Headers.ContentLanguage);
+        Assert.Equal(new[] { "page.en.md", "page.md" }, store.Requests.TakeLast(2));
     }
 
     [Fact]
