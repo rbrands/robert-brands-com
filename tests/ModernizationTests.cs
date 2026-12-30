@@ -47,8 +47,13 @@ public sealed class ModernizationTests
         Assert.Equal(expected, response.StatusCode);
     }
 
-    [Fact]
-    public async Task RejectedUserAgentReturnsNotFound()
+    [Theory]
+    [InlineData("Ubuntu/10", HttpStatusCode.NotFound)]
+    [InlineData("webapp-mapper", HttpStatusCode.NotFound)]
+    [InlineData("webapp-mapper/1.0", HttpStatusCode.NotFound)]
+    [InlineData("other-webapp-mapper/1.0", HttpStatusCode.NotFound)]
+    [InlineData("other-client/1.0", HttpStatusCode.OK)]
+    public async Task UserAgentFilterReturnsExpectedStatus(string userAgent, HttpStatusCode expected)
     {
         using var factory = new AppFactory();
         using var client = factory.CreateClient(new()
@@ -56,11 +61,11 @@ public sealed class ModernizationTests
             BaseAddress = new Uri("https://localhost"),
             AllowAutoRedirect = false
         });
-        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Ubuntu/10");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", userAgent);
 
         var response = await client.GetAsync("/Error");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(expected, response.StatusCode);
     }
 
     [Theory]
