@@ -90,13 +90,13 @@
                                 <a class="dropdown-item" href="/Fotos/Vietnam">Vietnam</a>
                                 <a class="dropdown-item" href="/Fotos/Marokko">Marokko</a>
                                 <a class="dropdown-item" href="/rad/reisen">Radreisen</a>
-                                <a class="dropdown-item" href="/rad/scuderia">Scuderia Südstadt</a>
                                 @if (User.IsInAnyRole(KnownRoles.Admin, KnownRoles.User))
                                 {
                                     <div class="dropdown-divider"></div>
                                     <a class="dropdown-item" asp-page="/Fotos/Album">Fotoalbum</a>
                                     <a class="dropdown-item" asp-page="/Blog/Index">Blog</a>
                                     <a class="dropdown-item" asp-page="/Rad/Collections">Tour-Collections</a>
+                                    <a class="dropdown-item" href="/rad/scuderia">Scuderia Südstadt</a>
                                 }
 
                             </div>
@@ -142,7 +142,7 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - robert-brands.com - 2026-12-19 | <a asp-page="/About">Über</a> | <a asp-page="/Contact">Impressum</a>
+            &copy; 2026 - robert-brands.com - 2026-12-31 | <a asp-page="/About">Über</a> | <a asp-page="/Contact">Impressum</a>
             @if (User.Identity.IsAuthenticated && User.IsAdmin()) {
                 <text>| Admin</text>
             }

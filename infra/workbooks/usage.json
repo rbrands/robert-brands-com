@@ -1,0 +1,118 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "# __SITE_HOST__ - Usage Overview\nPage views for __SITE_HOST__ from Application Insights."
+      },
+      "name": "text - title"
+    },
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "c6b8d5bb-4c0d-4c58-9c2c-0d2cb5d3f101",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "type": 4,
+            "isRequired": true,
+            "value": { "durationMs": 86400000 },
+            "typeSettings": {
+              "selectableValues": [
+                { "durationMs": 3600000 },
+                { "durationMs": 86400000 },
+                { "durationMs": 604800000 },
+                { "durationMs": 2592000000 },
+                { "durationMs": 7776000000 }
+              ]
+            }
+          }
+        ],
+        "style": "above"
+      },
+      "name": "parameters - timerange"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "pageViews\n| where timestamp {TimeRange}\n| where url contains base64_decode_tostring('__SITE_HOST_BASE64__')\n| summarize ['Page Views'] = count(), ['Unique Sessions'] = dcount(session_Id), Days = dcount(startofday(timestamp))\n| extend ['Average Page Views per Day'] = round(todouble(['Page Views']) / iif(Days == 0, 1, Days), 2)\n| project ['Page Views'], ['Unique Sessions'], ['Average Page Views per Day']",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table"
+      },
+      "name": "table - key figures"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "pageViews\n| where timestamp {TimeRange}\n| where url contains base64_decode_tostring('__SITE_HOST_BASE64__')\n| summarize ['Page Views'] = count() by bin(timestamp, 1d)\n| render timechart",
+        "size": 0,
+        "title": "Page Views per Day",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "timechart"
+      },
+      "name": "chart - page views over time"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "pageViews\n| where timestamp {TimeRange}\n| where url contains base64_decode_tostring('__SITE_HOST_BASE64__')\n| summarize ['Page Views'] = count() by Page = name, URL = url\n| order by ['Page Views'] desc\n| take 20",
+        "size": 0,
+        "title": "Top Pages",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table"
+      },
+      "name": "table - top pages"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "pageViews\n| where timestamp {TimeRange}\n| where url contains base64_decode_tostring('__SITE_HOST_BASE64__')\n| summarize ['Page Views'] = count() by Country = client_CountryOrRegion\n| order by ['Page Views'] desc\n| take 15",
+        "size": 0,
+        "title": "Page Views by Country",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "barchart"
+      },
+      "name": "chart - countries"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "pageViews\n| where timestamp {TimeRange}\n| where url contains base64_decode_tostring('__SITE_HOST_BASE64__')\n| summarize ['Page Views'] = count() by Browser = iff(isempty(client_Browser), 'Unknown', client_Browser)\n| order by ['Page Views'] desc",
+        "size": 0,
+        "title": "Page Views by Browser",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "piechart"
+      },
+      "name": "chart - browser"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "pageViews\n| where timestamp {TimeRange}\n| where url contains base64_decode_tostring('__SITE_HOST_BASE64__')\n| project Timestamp = timestamp, Page = name, URL = url, Browser = iff(isempty(client_Browser), 'Unknown', client_Browser), City = client_City, Country = client_CountryOrRegion, ['Session ID'] = session_Id\n| order by Timestamp desc\n| take 100",
+        "size": 0,
+        "title": "Recent Page Views",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table"
+      },
+      "name": "table - latest page views"
+    }
+  ],
+  "layout": { "type": "flow" },
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

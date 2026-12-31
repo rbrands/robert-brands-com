@@ -6,6 +6,8 @@ import subprocess
 import sys
 import uuid
 
+WORKBOOK_NAME = "b6fbf3ee-5baa-4e51-8442-f57e6eb3f2a0"
+
 
 def az(*args):
     result = subprocess.run(
@@ -88,6 +90,22 @@ def check_markdown_storage(config, subscription):
         raise RuntimeError("Markdown storage account name is not available.")
 
 
+def check_usage_workbook(config, subscription):
+    host = config["siteHostName"]
+    if (not isinstance(host, str) or len(host) > 253 or not re.fullmatch(
+            r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+            r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", host)):
+        raise ValueError("Site hostname must be a DNS hostname without a scheme, port or path.")
+    workbooks = az("resource", "list", "--resource-group", config["appResourceGroupName"],
+                   "--resource-type", "Microsoft.Insights/workbooks", "--subscription", subscription)
+    if not isinstance(workbooks, list):
+        raise RuntimeError("Could not verify existing workbooks.")
+    for workbook in workbooks:
+        if (workbook.get("name", "").lower() == WORKBOOK_NAME
+                and (workbook.get("tags") or {}).get("managed-by") != "robert-brands-linux-bicep"):
+            raise RuntimeError("Existing usage workbook is not owned by this deployment.")
+
+
 def preflight():
     config = json.loads(os.environ["LINUX_DEPLOYMENT_CONFIG"])
     subscription = os.environ["AZURE_SUBSCRIPTION_ID"]
@@ -97,6 +115,7 @@ def preflight():
     region = config["location"].replace(" ", "").lower()
     common = ["--subscription", subscription]
     az("group", "show", "--name", app_rg, *common)
+    check_usage_workbook(config, subscription)
     plan = az("appservice", "plan", "show", "--name", config["planName"],
               "--resource-group", central, *common)
     if not is_linux_plan(plan) or plan["location"].replace(" ", "").lower() != region:

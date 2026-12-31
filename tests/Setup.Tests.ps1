@@ -54,6 +54,7 @@ $config = @{
  AppResourceGroupName = 'app-rg'
  Location = 'westeurope'
  AppName = 'new-linux-app'
+ SiteHostName = 'example.test'
  PlanName = 'linux-plan'
  KeyVaultName = 'example-vault'
  AppInsightsName = 'insights'
@@ -97,6 +98,14 @@ $config = @{
         if ($LASTEXITCODE -eq 0 -or (Test-Path $marker)) {
             throw 'The Markdown container must not collide with a public container.'
         }
+    }
+
+    Set-Content -LiteralPath $configFile -Value ($config.Replace("SiteHostName = 'example.test'", "SiteHostName = 'https://example.test/path'"))
+    $ErrorActionPreference = 'Continue'
+    $output = & $engine -NoProfile -File $setup -Bicep -WhatIf 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -eq 0 -or $output -notmatch 'SiteHostName') {
+        throw 'An invalid site hostname must be rejected.'
     }
 
     Set-Content -LiteralPath $configFile -Value ($config.Replace("GitHubRepository = 'owner/repo'", "GitHubRepository = '__OWNER__/__REPO__'"))
@@ -173,6 +182,9 @@ exit /b 0
             throw 'Actions and Dependabot must receive the same named values.'
         }
     }
+    if (($values[6] | ConvertFrom-Json).siteHostName -ne 'example.test') {
+        throw 'GitHub deployment configuration must include the site hostname.'
+    }
 
     $env:SETUP_TEST_GH_FAIL_DEPENDABOT = '1'
     $ErrorActionPreference = 'Continue'
@@ -188,7 +200,8 @@ exit /b 0
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $paramFile)) { throw 'Bicep parameter generation failed.' }
     $params = Get-Content -LiteralPath $paramFile -Raw
     if ($params -match 'synthetic-secret-marker|synthetic-tinymce-marker|AuthorizationKey' -or
-        $params -notmatch "param useAzureAdClientSecret = false") {
+        $params -notmatch "param useAzureAdClientSecret = false" -or
+        $params -notmatch "param siteHostName = 'example.test'") {
         throw 'Generated parameters must not contain runtime secrets.'
     }
 

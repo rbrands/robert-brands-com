@@ -16,6 +16,7 @@ param tags object = {
 param centralResourceGroupName string
 param appResourceGroupName string
 param appName string
+param siteHostName string
 param planName string
 param keyVaultName string
 param appInsightsName string
@@ -46,6 +47,17 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
 resource insights 'Microsoft.Insights/components@2020-02-02' existing = {
   name: appInsightsName
   scope: resourceGroup(centralResourceGroupName)
+}
+
+module usageWorkbook 'modules/usage-workbook.bicep' = if (phase == 'app') {
+  name: 'usage-workbook'
+  scope: resourceGroup(appResourceGroupName)
+  params: {
+    location: location
+    siteHostName: siteHostName
+    insightsResourceId: insights.id
+    tags: union(tags, { 'managed-by': 'robert-brands-linux-bicep' })
+  }
 }
 
 module markdownStorage 'modules/markdown-storage.bicep' = if (phase == 'app') {

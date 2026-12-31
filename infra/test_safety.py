@@ -18,6 +18,7 @@ CONFIG = {
     "centralResourceGroupName": "central",
     "appResourceGroupName": "app-rg",
     "appName": "new-app",
+    "siteHostName": "example.test",
     "planName": "plan",
     "keyVaultName": "vault",
     "appInsightsName": "insights",
@@ -36,6 +37,7 @@ APP = ROOT + "app-rg/providers/microsoft.web/sites/new-app"
 VAULT = ROOT + "central/providers/microsoft.keyvault/vaults/vault"
 COSMOS = "/subscriptions/old-sub/resourcegroups/old-rg/providers/microsoft.documentdb/databaseaccounts/account"
 STORAGE = ROOT + "app-rg/providers/microsoft.storage/storageaccounts/markdownstorage123"
+WORKBOOK = ROOT + "app-rg/providers/microsoft.insights/workbooks/" + preflight.WORKBOOK_NAME
 STORAGE_CONTAINER = STORAGE + "/blobservices/default/containers/markdown"
 IMAGES_CONTAINER = STORAGE + "/blobservices/default/containers/images"
 DOWNLOADS_CONTAINER = STORAGE + "/blobservices/default/containers/downloads"
@@ -73,6 +75,8 @@ class SafetyTests(unittest.TestCase):
         self.run_guard(changes)
         self.run_guard([change(STORAGE), change(STORAGE + "/blobservices/default"),
                         change(STORAGE_CONTAINER), change(IMAGES_CONTAINER), change(DOWNLOADS_CONTAINER)])
+        self.run_guard([change(WORKBOOK), change(WORKBOOK, "Modify")])
+        self.run_guard([change(WORKBOOK, "Ignore")], "roles", PRINCIPALS)
         self.run_guard([change(IMAGES_CONTAINER, "Ignore"), change(DOWNLOADS_CONTAINER, "Ignore")], "roles", PRINCIPALS)
         self.run_guard([change(COSMOS_ROLE, properties=COSMOS_PROPERTIES),
                         change(VAULT_ROLE, properties=VAULT_PROPERTIES),
@@ -88,6 +92,7 @@ class SafetyTests(unittest.TestCase):
             APP + "/slots/other", APP + "/slots/dev/config/web",
             STORAGE + "/blobservices/default/containers/other",
             ROOT + "app-rg/providers/microsoft.resources/deployments/linux-site",
+            ROOT + "app-rg/providers/microsoft.insights/workbooks/11111111-1111-1111-1111-111111111111",
         ]
         for path in paths:
             for kind in ("Create", "Modify", "Delete"):
@@ -122,6 +127,11 @@ class SafetyTests(unittest.TestCase):
             self.run_guard([change(IMAGES_CONTAINER, "Delete")])
         with self.assertRaises(ValueError):
             self.run_guard([change(DOWNLOADS_CONTAINER, "Delete")])
+        for kind in ("Delete", "Ignore"):
+            with self.assertRaises(ValueError):
+                self.run_guard([change(WORKBOOK, kind)])
+        with self.assertRaises(ValueError):
+            self.run_guard([change(WORKBOOK, "Modify")], "roles", PRINCIPALS)
         with self.assertRaises(ValueError):
             self.run_guard([], "roles", [ID, ID, ID])
         self.run_guard([change(APP, "Ignore"), change(APP + "/slots/dev", "Ignore")], "roles", PRINCIPALS)
@@ -200,6 +210,8 @@ class SafetyTests(unittest.TestCase):
                 return {"properties": {"reserved": True}, "location": "westus", "sku": {"tier": "Standard", "capacity": 1}}
             if args[:2] == ("keyvault", "show"):
                 return {"id": ROOT + "central/providers/microsoft.keyvault/vaults/vault", "properties": {"enableRbacAuthorization": True}}
+            if args[:2] == ("resource", "list"):
+                return []
             if args[:2] == ("account", "show"):
                 return {"tenantId": "tenant"}
             if args[:2] == ("cosmosdb", "show"):
@@ -360,6 +372,22 @@ class SafetyTests(unittest.TestCase):
             preflight.check_markdown_storage({**CONFIG, "markdownStorageContainerName": "downloads"}, "new-sub")
         with self.assertRaises(ValueError):
             verify({**CONFIG, "markdownStorageContainerName": "downloads"}, "new-sub", {"changes": []}, "app")
+
+    def test_workbook_preflight_checks_hostname_and_ownership(self):
+        for host in ("https://example.test", "example.test/path", "example.test:443", "-bad.test", "example..test"):
+            with self.subTest(host=host), self.assertRaises(ValueError):
+                preflight.check_usage_workbook({**CONFIG, "siteHostName": host}, "new-sub")
+        for tags in ({}, {"managed-by": "other"}):
+            with self.subTest(tags=tags), patch.object(preflight, "az", return_value=[
+                    {"name": preflight.WORKBOOK_NAME, "tags": tags}]), self.assertRaises(RuntimeError):
+                preflight.check_usage_workbook(CONFIG, "new-sub")
+        with patch.object(preflight, "az", return_value=[
+                {"name": preflight.WORKBOOK_NAME, "tags": {"managed-by": "robert-brands-linux-bicep"}}]):
+            preflight.check_usage_workbook(CONFIG, "new-sub")
+        with patch.object(preflight, "az", return_value=[]):
+            preflight.check_usage_workbook(CONFIG, "new-sub")
+        with patch.object(preflight, "az", return_value={}), self.assertRaises(RuntimeError):
+            preflight.check_usage_workbook(CONFIG, "new-sub")
 
     def test_role_report_checks_each_identity_role_and_scope(self):
         expected = role_checks["expected_assignments"](CONFIG, "new-sub", PRINCIPALS)

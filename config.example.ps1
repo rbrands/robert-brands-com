@@ -5,6 +5,7 @@ $config = @{
     AppResourceGroupName     = '__NEW_APP_RESOURCE_GROUP__'
     Location                 = '__AZURE_REGION__'
     AppName                  = '__NEW_LINUX_APP_NAME__'
+    SiteHostName             = '__PUBLIC_SITE_HOSTNAME__'
     PlanName                 = '__EXISTING_LINUX_PLAN_NAME__'
     KeyVaultName             = '__EXISTING_VAULT_NAME__'
     AppInsightsName          = '__EXISTING_APP_INSIGHTS_NAME__'

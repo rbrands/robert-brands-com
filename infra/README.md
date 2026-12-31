@@ -17,6 +17,18 @@ Like training-architect, the app accepts forwarded scheme and host headers from
 any proxy (one hop), but does not use forwarded client-IP headers. Restrict
 origin access to trusted proxies when placing another proxy in front of it.
 
+The app phase also manages a shared Azure Monitor usage workbook in the app
+resource group, displayed as `workbook-overview-<SiteHostName>`. Azure requires
+a GUID as the workbook's underlying resource name; the friendly display name
+does not change that ID. It queries the existing central Application Insights resource
+and uses `SiteHostName` from `config.ps1` to filter page-view URLs. The filter
+matches URLs containing that hostname, including `www` subdomains, as in the
+original workbook. The three KPIs share one compact table row; the daily
+average counts only days with recorded page views. Workbook viewers need read
+access to both the workbook and the central Application Insights telemetry.
+Preflight refuses to overwrite an existing workbook with the same resource ID
+unless it carries this deployment's ownership tag.
+
 ## Prerequisites
 
 - Create the app-specific resource group before deployment. The existing shared
@@ -118,10 +130,11 @@ environment approval. `-Bicep` writes
 ignored `infra/main.local.bicepparam`. The committed `main.bicepparam` is a
 placeholder-only example. Neither contains a Cosmos key or raw vault secret.
 For an existing deployment, update the local configuration with the Markdown
-storage names and rerun `-Bicep` and `-GitHub` before using the updated
+storage names and the public DNS hostname in `SiteHostName` (without scheme,
+port or path), and rerun `-Bicep` and `-GitHub` before using the updated
 infrastructure workflow. Review the GitHub secret update before enabling the
-workflow; the account and container are created only by an approved app-phase
-apply.
+workflow; the account, container and workbook are created only by an approved
+app-phase apply.
 
 On a matching push to `master`, **Linux infrastructure** runs validation and
 what-if for both `app` and `roles`, without applying changes. Each phase previews
@@ -136,8 +149,8 @@ validation and what-if rather than applying a saved preview:
 
 1. Select `phase=app`, `apply=false`; review the app and slot changes. Only
    after approval run `phase=app`, `apply=true`. This creates the apps and their
-   system-assigned identities, but does not deploy the application package or
-   grant access to Key Vault, Cosmos or Markdown blobs.
+   system-assigned identities and the usage workbook, but does not deploy the
+   application package or grant access to Key Vault, Cosmos or Markdown blobs.
 2. Select `phase=roles`, `apply=false`; this reads and verifies the three
    existing owned apps and their identities and previews their secret-scoped
    vault, container-scoped Cosmos and Markdown Blob reader roles. After reviewing and approving that
@@ -158,7 +171,7 @@ managed certificates named `robert-brands.com-<appName>` and
 `www.robert-brands.com-<appName>` and `www.robert-brands.de-<appName>`
 in the app resource group. Certificate
 creation, modification and deletion remain blocked. During the roles phase,
-`Ignore` is also allowed for the exact owned app, slot and Markdown storage
+`Ignore` is also allowed for the exact owned app, slot, workbook and Markdown storage
 resource IDs, which that phase does not deploy; other ignored resources are rejected.
 
 The app template preserves the production app's Application Insights
@@ -229,5 +242,6 @@ python -m unittest discover -s infra -p test_safety.py -v
 ```
 
 References: [App Service Key Vault references](https://learn.microsoft.com/azure/app-service/app-service-key-vault-references),
+[Azure Monitor workbooks](https://learn.microsoft.com/azure/azure-monitor/visualize/workbooks-overview),
 [Cosmos data-plane RBAC](https://learn.microsoft.com/azure/cosmos-db/nosql/security/how-to-grant-data-plane-role-based-access),
 [GitHub OIDC in Azure](https://docs.github.com/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-azure).

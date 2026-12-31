@@ -3,3 +3,5 @@ Disallow: /Blog/Artikel/*/en
 Disallow: /Blog/Artikel/*/fr
 Disallow: /Blog/Artikel/*/es
 Disallow: /Blog/Artikel/*/pt
+
+Sitemap: https://robert-brands.com/sitemap.xml

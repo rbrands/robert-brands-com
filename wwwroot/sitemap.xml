@@ -16,7 +16,19 @@
     <loc>https://robert-brands.com/Fotos</loc>
   </url>
   <url>
-    <loc>https://robert-brands.com/Blog/Artikel/Freelancer</loc>
+    <loc>https://robert-brands.com/fotos/korsika</loc>
+  </url>
+  <url>
+    <loc>https://robert-brands.com/fotos/marokko</loc>
+  </url>
+  <url>
+    <loc>https://robert-brands.com/fotos/vietnam</loc>
+  </url>
+  <url>
+    <loc>https://robert-brands.com/cms/freelancer</loc>
+  </url>
+  <url>
+    <loc>https://robert-brands.com/cms/training-architect</loc>
   </url>
   <url>
     <loc>https://robert-brands.com/Fotos/Tanger</loc>
@@ -31,12 +43,6 @@
     <loc>https://robert-brands.com/Rad/Reisen</loc>
   </url>
   <url>
-    <loc>https://robert-brands.com/Rad/Girona</loc>
-  </url>
-  <url>
-    <loc>https://robert-brands.com/Rad/Scuderia</loc>
-  </url>
-  <url>
-    <loc>https://robert-brands.com/Rad/Provence</loc>
+    <loc>https://robert-brands.com/Rad/Reisen/Provence</loc>
   </url>
 </urlset>

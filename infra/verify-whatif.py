@@ -37,6 +37,8 @@ def verify(config, subscription, result, phase, principal_ids=None):
     if container in {images, downloads}:
         raise ValueError("Markdown and public containers must be distinct")
     storage_resources = {storage, blob_service, container, images, downloads}
+    workbook = (root + config["appResourceGroupName"] +
+                "/providers/microsoft.insights/workbooks/b6fbf3ee-5baa-4e51-8442-f57e6eb3f2a0").lower()
     secret_names = {"robert-brands-recaptcha-secret", "robert-brands-tinymce-api-key"}
     if config["useAzureAdClientSecret"]:
         secret_names.add("robert-brands-azuread-client-secret")
@@ -58,20 +60,21 @@ def verify(config, subscription, result, phase, principal_ids=None):
         if kind == "ignore" and resource in ignored_certificates:
             print(f"ignore existing domain certificate: {resource}")
             continue
-        if phase == "roles" and kind == "ignore" and resource in allowed_sites | storage_resources:
-            print(f"ignore existing app or storage resource: {resource}")
+        if phase == "roles" and kind == "ignore" and resource in allowed_sites | storage_resources | {workbook}:
+            print(f"ignore existing app, storage or workbook resource: {resource}")
             continue
         if kind not in {"create", "modify"}:
             raise ValueError(f"Unsafe change type: {kind}: {resource}")
         allowed_app = phase == "app" and resource in allowed_sites
         allowed_storage = phase == "app" and resource in storage_resources
+        allowed_workbook = phase == "app" and resource == workbook
         allowed_storage_role = phase == "roles" and bool(re.fullmatch(
             re.escape(container + "/providers/microsoft.authorization/roleassignments/") + GUID, resource))
         allowed_cosmos = phase == "roles" and bool(re.fullmatch(re.escape(cosmos + "/sqlroleassignments/") + GUID, resource))
         allowed_vault = phase == "roles" and any(
             re.fullmatch(re.escape(vault + "/secrets/" + name + "/providers/microsoft.authorization/roleassignments/") + GUID, resource)
             for name in secret_names)
-        if not (allowed_app or allowed_storage or allowed_storage_role or allowed_cosmos or allowed_vault):
+        if not (allowed_app or allowed_storage or allowed_workbook or allowed_storage_role or allowed_cosmos or allowed_vault):
             raise ValueError(f"Unexpected resource change: {resource}")
         if allowed_storage_role:
             properties = (change.get("after") or {}).get("properties") or {}

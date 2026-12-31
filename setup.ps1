@@ -23,7 +23,7 @@ if (-not ($Secrets -or $GitHub -or $KeyVault -or $Bicep)) {
 
 $infraKeys = @(
     'SubscriptionId', 'CentralResourceGroupName', 'AppResourceGroupName', 'Location',
-    'AppName', 'PlanName', 'KeyVaultName', 'AppInsightsName', 'CosmosSubscriptionId',
+    'AppName', 'SiteHostName', 'PlanName', 'KeyVaultName', 'AppInsightsName', 'CosmosSubscriptionId',
     'CosmosResourceGroupName', 'CosmosAccountName', 'CosmosDatabaseName',
     'CosmosContainerName', 'CosmosEndpoint', 'TenantId', 'AzureAdClientId',
     'AzureAdDomain', 'AzureAdInstance', 'AzureAdCallbackPath', 'RecaptchaSiteKey',
@@ -76,6 +76,10 @@ if ($GitHub -and [string]$config.GitHubRepository -notmatch '^[A-Za-z0-9_.-]+/[A
 if ($required -contains 'MarkdownStorageAccountName' -and [string]$config.MarkdownStorageAccountName -cnotmatch '^[a-z0-9]{3,24}$') {
     throw 'MarkdownStorageAccountName must contain 3 to 24 lowercase letters or digits.'
 }
+if ($required -contains 'SiteHostName' -and
+    [string]$config.SiteHostName -notmatch '^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$') {
+    throw 'SiteHostName must be a DNS hostname without a scheme, port or path.'
+}
 if ($required -contains 'MarkdownStorageContainerName' -and
     ([string]$config.MarkdownStorageContainerName -cnotmatch '^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])$' -or
      [string]$config.MarkdownStorageContainerName -match '--' -or
@@ -89,6 +93,7 @@ $parameters = [ordered]@{
     centralResourceGroupName = $config.CentralResourceGroupName
     appResourceGroupName = $config.AppResourceGroupName
     appName = $config.AppName
+    siteHostName = $config.SiteHostName
     planName = $config.PlanName
     keyVaultName = $config.KeyVaultName
     appInsightsName = $config.AppInsightsName
