@@ -174,7 +174,7 @@ creation, modification and deletion remain blocked. During the roles phase,
 `Ignore` is also allowed for the exact owned app, slot, workbook and Markdown storage
 resource IDs, which that phase does not deploy; other ignored resources are rejected.
 
-The app template preserves the production app's Application Insights
+The app template preserves the app's and both slots' Application Insights
 `hidden-link: /app-insights-resource-id` tag. Azure what-if can report property
 changes even when the actual settings match, including properties not returned
 by the resource provider. The guard checks resource-level change types and

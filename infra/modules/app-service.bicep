@@ -69,7 +69,7 @@ resource slots 'Microsoft.Web/sites/slots@2023-12-01' = [for slot in ['dev', 'st
   name: slot
   location: location
   kind: 'app,linux'
-  tags: union(tags, { environment: slot })
+  tags: union(tags, { environment: slot, 'hidden-link: /app-insights-resource-id': insightsResourceId })
   identity: { type: 'SystemAssigned' }
   properties: {
     serverFarmId: planId
