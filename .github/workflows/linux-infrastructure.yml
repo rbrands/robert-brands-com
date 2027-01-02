@@ -44,7 +44,7 @@ jobs:
       AZURE_SUBSCRIPTION_ID: ${{ secrets.LINUX_AZURE_SUBSCRIPTION_ID }}
       DEPLOYMENT_PHASE: ${{ matrix.phase }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Test infrastructure safety checks
         run: python3 -m unittest discover -s infra -p test_safety.py
       - uses: azure/login@v3
