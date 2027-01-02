@@ -19,7 +19,7 @@ jobs:
       LINUX_DEPLOYMENT_CONFIG: ${{ secrets.LINUX_DEPLOYMENT_CONFIG }}
       AZURE_SUBSCRIPTION_ID: ${{ secrets.LINUX_AZURE_SUBSCRIPTION_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Azure login (OIDC)
         uses: azure/login@v3
         with:
